@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import Dexie from "dexie";
 import { db, exportAll, importAll, isFinished, mergeFavs, type Fav } from "./db";
 import { deleteShelf, renameShelf, saveProgress } from "./lists";
 
@@ -68,4 +69,26 @@ test("a finished gallery stays finished when it is opened again", async () => {
   await db.progress.put({ id: 2, item, page: 3, numPages: 3, updatedAt: 5 });
   await saveProgress({ ...item, id: 2 }, 1);
   expect((await db.progress.get(2))?.finishedAt).toBe(5);
+});
+
+test("a version 2 database opens with its data and the new tables", async () => {
+  db.close();
+  await Dexie.delete("sumi");
+  const old = new Dexie("sumi");
+  old.version(2).stores({
+    favorites: "id, addedAt",
+    later: "id, addedAt, offline",
+    progress: "id, updatedAt",
+    settings: "key",
+    follows: "id, addedAt",
+    bookmarks: "[id+page], id, addedAt",
+    marks: "id, rating, *shelves, updatedAt",
+  });
+  await old.table("favorites").put(fav(7, 1));
+  old.close();
+  await db.open();
+  expect((await db.favorites.get(7))?.addedAt).toBe(1);
+  await db.dismissed.put({ id: 3, item, addedAt: 2 });
+  expect(JSON.parse(await exportAll()).dismissed).toHaveLength(1);
+  expect(await db.tags.count()).toBe(0);
 });

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LaterRouteImport } from './routes/later'
+import { Route as LibraryRouteImport } from './routes/library'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
@@ -39,6 +40,11 @@ const HistoryRoute = HistoryRouteImport.update({
 const LaterRoute = LaterRouteImport.update({
   id: '/later',
   path: '/later',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewRoute = NewRouteImport.update({
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
+  '/library': typeof LibraryRoute
   '/new': typeof NewRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
+  '/library': typeof LibraryRoute
   '/new': typeof NewRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
+  '/library': typeof LibraryRoute
   '/new': typeof NewRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/history'
     | '/later'
+    | '/library'
     | '/new'
     | '/saved'
     | '/search'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/history'
     | '/later'
+    | '/library'
     | '/new'
     | '/saved'
     | '/search'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/history'
     | '/later'
+    | '/library'
     | '/new'
     | '/saved'
     | '/search'
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   FavoritesRoute: typeof FavoritesRoute
   HistoryRoute: typeof HistoryRoute
   LaterRoute: typeof LaterRoute
+  LibraryRoute: typeof LibraryRoute
   NewRoute: typeof NewRoute
   SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
@@ -201,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/later'
       fullPath: '/later'
       preLoaderRoute: typeof LaterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/new': {
@@ -260,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   FavoritesRoute: FavoritesRoute,
   HistoryRoute: HistoryRoute,
   LaterRoute: LaterRoute,
+  LibraryRoute: LibraryRoute,
   NewRoute: NewRoute,
   SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,

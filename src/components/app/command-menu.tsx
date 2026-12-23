@@ -14,6 +14,7 @@ import {
   HeartIcon,
   ClockCounterClockwiseIcon,
   HouseIcon,
+  ListMagnifyingGlassIcon,
   TranslateIcon,
   MagnifyingGlassIcon,
   GearSixIcon,
@@ -51,6 +52,7 @@ export function CommandMenu() {
   useHotkey("/", () => setOpen(true));
   // Sequences, so "G then F" jumps to favorites without opening anything.
   useHotkey(["G", "H"], () => navigate({ to: "/" }));
+  useHotkey(["G", "A"], () => navigate({ to: "/library" }));
   useHotkey(["G", "F"], () => navigate({ to: "/favorites" }));
   useHotkey(["G", "L"], () => navigate({ to: "/later" }));
   useHotkey(["G", "Y"], () => navigate({ to: "/history" }));
@@ -82,6 +84,11 @@ export function CommandMenu() {
   const pages: Cmd[] = [
     { label: "Home", icon: HouseIcon, run: () => navigate({ to: "/" }) },
     { label: "Search", icon: MagnifyingGlassIcon, run: () => navigate({ to: "/search" }) },
+    {
+      label: "Search your library",
+      icon: ListMagnifyingGlassIcon,
+      run: () => navigate({ to: "/library" }),
+    },
     { label: "Favorites", icon: HeartIcon, run: () => navigate({ to: "/favorites" }) },
     { label: "Read later", icon: BookmarkSimpleIcon, run: () => navigate({ to: "/later" }) },
     { label: "History", icon: ClockCounterClockwiseIcon, run: () => navigate({ to: "/history" }) },

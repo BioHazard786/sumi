@@ -9,6 +9,7 @@ import {
   HeartIcon,
   ClockCounterClockwiseIcon,
   HouseIcon,
+  ListMagnifyingGlassIcon,
   MagnifyingGlassIcon,
   GearSixIcon,
 } from "@phosphor-icons/react";
@@ -65,6 +66,7 @@ export function Rail() {
     { to: "/new", label: "New", icon: RssIcon, burst: unread },
   ] as const;
   const library = [
+    { to: "/library", label: "All & search", icon: ListMagnifyingGlassIcon, count: 0 },
     { to: "/favorites", label: "Favorites", icon: HeartIcon, count: favs },
     { to: "/later", label: "Read later", icon: BookmarkSimpleIcon, count: later },
     { to: "/history", label: "History", icon: ClockCounterClockwiseIcon, count: 0 },

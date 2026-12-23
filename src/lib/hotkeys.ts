@@ -7,6 +7,7 @@ export const HOTKEY_HELP = [
       ["/", "Search"],
       ["?", "This cheat sheet"],
       ["G H", "Go home"],
+      ["G A", "Search all of your library"],
       ["G F", "Go to favorites"],
       ["G L", "Go to read later"],
       ["G Y", "Go to history"],
