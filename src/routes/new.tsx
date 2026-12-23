@@ -1,136 +1,237 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RssIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, ChecksIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { useFeed, MAX_FOLLOWS } from "@/lib/feed";
+import type { Follow } from "@/lib/db";
+import { MAX_FOLLOWS, useFeed } from "@/lib/feed";
 import { toggleFollow } from "@/lib/lists";
+import type { ListItem } from "@/lib/nh-schema";
+import { searchQuery, tagSearch } from "@/lib/queries";
 import { setPref, usePrefsState } from "@/lib/settings";
+import { useTaste } from "@/lib/taste";
 import { cn } from "@/lib/utils";
-import { CardSkeletons, EmptyState, GalleryList } from "@/components/app/gallery-grid";
+import { groupWorks } from "@/lib/works";
+import { Choice } from "@/components/app/choice";
+import { CardSkeletons, GalleryList, InfiniteGalleries } from "@/components/app/gallery-grid";
 import { Burst } from "@/components/app/sfx";
+import { tagLabel, TagPicker } from "@/components/app/tag-picker";
+import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import { toast } from "@/components/ui/toast";
 
 export const Route = createFileRoute("/new")({
-  // `f`: one followed tag's uploads only.
+  // `f`: everything from one follow.
   validateSearch: z.object({ f: z.number().int().optional().catch(undefined) }),
   component: New,
 });
 
-const label = (t: { type: string; name: string }) =>
-  t.type === "tag" ? t.name : `${t.type}: ${t.name}`;
+const LANG_NAMES = { english: "English ", japanese: "Japanese ", chinese: "Chinese ", "": "" };
 
-/** Uploads from followed artists, groups and tags. Opening it marks everything seen. */
+/** Uploads from what you follow. One stays new until it's opened, or until "Mark all seen". */
 function New() {
   const { f } = Route.useSearch();
   const navigate = Route.useNavigate();
   const feed = useFeed();
   const { prefs, ready } = usePrefsState();
-  // NEW badges use the mark from when the page opened; the stored mark moves on at once.
-  const [seen, setSeen] = useState<number | null>(null);
+  const { feedLang, feedSeenId, hideRead } = prefs;
+  const [editing, setEditing] = useState(false);
+
+  // The first visit draws the line: what's already there is the past, uploads from now on are new.
   useEffect(() => {
-    if (seen !== null || !ready || !feed.done) return;
-    setSeen(prefs.feedSeenId);
-    if (feed.maxId > prefs.feedSeenId) setPref("feedSeenId", feed.maxId);
-  }, [seen, ready, feed.done, feed.maxId, prefs.feedSeenId]);
+    if (ready && feed.done && !feedSeenId && feed.maxId) setPref("feedSeenId", feed.maxId);
+  }, [ready, feed.done, feedSeenId, feed.maxId]);
 
-  const isFresh = (id: number) => seen !== null && id > seen;
-  const only = f !== undefined ? new Set(feed.from.get(f) ?? []) : undefined;
-  const items = only ? feed.items.filter((i) => only.has(i.id)) : feed.items;
-  const fresh = items.filter((i) => isFresh(i.id));
-  const earlier = items.filter((i) => !isFresh(i.id));
-  const freshCount = (tagId: number) => (feed.from.get(tagId) ?? []).filter(isFresh).length;
-  const n = feed.follows?.length ?? 0;
-  const follows = `${n} ${n === 1 ? "follow" : "follows"}`;
+  if (!feed.follows || !ready) return null;
+  const follows = feed.follows;
+  const only = follows.find((x) => x.id === f);
   const pick = (next?: number) => navigate({ search: { f: next }, replace: true });
+  const count = (items: readonly ListItem[]) => groupWorks(items, "").length;
+  const fresh = count(feed.fresh);
+  const newFrom = (x: Follow) =>
+    count(feed.fresh.filter((i) => feed.from.get(i.id)?.some((y) => y.id === x.id)));
+  const reasons = new Map(
+    [...feed.from].map(([id, by]) => [id, by.map((x) => tagLabel(x.tag)).join(", ")]),
+  );
 
-  if (!feed.follows) return null;
-  if (!feed.follows.length)
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="font-display text-6xl leading-none">New</h1>
-        <EmptyState title="Not following anyone">
-          On a gallery, click an artist, group or tag and pick "Follow new uploads". Their newest
-          uploads land here.
-        </EmptyState>
-      </div>
-    );
+  const markSeen = async () => {
+    await setPref("feedSeenId", Math.max(feedSeenId, feed.maxId));
+    toast.add({
+      title: "All marked as seen",
+      actionProps: { children: "Undo", onClick: () => void setPref("feedSeenId", feedSeenId) },
+    });
+  };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-6xl leading-none">New</h1>
-        <p className="font-meta text-sm text-muted-foreground">
-          {!feed.done
-            ? "Checking your follows…"
-            : fresh.length
-              ? `${fresh.length} new since your last visit, from ${follows}.`
-              : `Nothing new since your last visit. Following ${follows}.`}
+        <p className="max-w-prose font-meta text-sm text-muted-foreground">
+          The latest uploads from artists, groups and tags you follow. They stay new until you open
+          them in the reader or mark them seen.
         </p>
       </header>
 
-      <nav aria-label="Filter by follow" className="flex flex-wrap gap-2">
-        <Chip on={f === undefined} onClick={() => pick()}>
-          <RssIcon /> All
-        </Chip>
-        {feed.follows.map((x) => {
-          const n = freshCount(x.id);
-          return (
-            <span key={x.id} className="relative inline-flex">
-              <Chip on={f === x.id} onClick={() => pick(f === x.id ? undefined : x.id)}>
-                {label(x.tag)}
-                {n > 0 && <span className="font-bold text-primary">+{n}</span>}
-              </Chip>
-              <button
-                type="button"
-                aria-label={`Unfollow ${x.tag.name}`}
-                title="Unfollow"
-                onClick={() => {
-                  if (f === x.id) pick();
-                  toggleFollow(x.tag);
-                }}
-                className="-ml-0.5 grid w-7 place-items-center border-2 border-l-0 border-foreground hover:bg-muted"
-              >
-                <XIcon className="size-3" />
-              </button>
-            </span>
-          );
-        })}
-      </nav>
-
-      {feed.follows.length > MAX_FOLLOWS && (
-        <p className="font-meta text-xs text-muted-foreground">
-          Showing your {MAX_FOLLOWS} newest follows; older ones aren't checked.
-        </p>
-      )}
-      {feed.errors > 0 && (
-        <p className="font-meta text-xs text-destructive">
-          {feed.errors} follow{feed.errors > 1 ? "s" : ""} couldn't be checked (nhentai may be rate
-          limiting). They'll retry later.
-        </p>
-      )}
-
-      {!feed.done && !items.length ? (
-        <CardSkeletons />
-      ) : !items.length ? (
-        <EmptyState title="No uploads">Nothing from this follow yet.</EmptyState>
+      {!follows.length ? (
+        <>
+          <h2 className="font-display text-4xl leading-none">Follow someone to start</h2>
+          <FollowEditor follows={follows} />
+        </>
       ) : (
         <>
-          {fresh.length > 0 && (
-            <section>
-              <h2 className="mb-4 flex items-center gap-3 font-display text-4xl leading-none">
-                Since your last visit <Burst className="text-sm">{fresh.length}</Burst>
-              </h2>
-              <GalleryList items={fresh} fresh={new Set(fresh.map((i) => i.id))} />
-            </section>
+          <div className="flex flex-wrap items-center gap-3">
+            <Choice
+              k="feedLang"
+              value={feedLang}
+              options={[
+                ["", "All"],
+                ["english", "English"],
+                ["japanese", "Japanese"],
+                ["chinese", "Chinese"],
+              ]}
+            />
+            <Toggle
+              variant="outline"
+              pressed={hideRead}
+              onPressedChange={(v) => setPref("hideRead", v)}
+            >
+              Hide read
+            </Toggle>
+            <Toggle variant="outline" pressed={editing} onPressedChange={setEditing}>
+              <PencilSimpleIcon /> Edit follows
+            </Toggle>
+          </div>
+
+          {editing && <FollowEditor follows={follows} />}
+
+          {/* One row that scrolls sideways: fifty follows would otherwise fill a phone screen. */}
+          <nav aria-label="Filter by follow" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+            <ul className="flex w-max gap-2 pb-2">
+              <li>
+                <Chip on={!only} onClick={() => pick()}>
+                  Everyone
+                </Chip>
+              </li>
+              {follows
+                .map((x) => ({ x, n: newFrom(x) }))
+                .sort((a, b) => b.n - a.n)
+                .map(({ x, n }) => (
+                  <li key={x.id}>
+                    <Chip on={only === x} onClick={() => pick(only === x ? undefined : x.id)}>
+                      {tagLabel(x.tag)}
+                      {n > 0 && (
+                        <span className="bg-primary px-1 font-bold text-primary-foreground">
+                          {n} new
+                        </span>
+                      )}
+                    </Chip>
+                  </li>
+                ))}
+            </ul>
+          </nav>
+
+          {follows.length > MAX_FOLLOWS && (
+            <p className="font-meta text-xs text-muted-foreground">
+              Only your {MAX_FOLLOWS} newest follows are checked for new uploads.
+            </p>
           )}
-          {earlier.length > 0 && (
-            <section>
-              <h2 className="mb-4 font-display text-4xl leading-none">
-                {fresh.length ? "Earlier" : "Latest from your follows"}
+          {feed.errors > 0 && (
+            <div className="flex flex-wrap items-center gap-3 font-meta text-xs text-destructive">
+              {feed.errors} of your follows couldn't be checked; nhentai may be busy.
+              <Button variant="outline" size="sm" onClick={feed.retry}>
+                <ArrowClockwiseIcon /> Try again
+              </Button>
+            </div>
+          )}
+
+          {only ? (
+            <section className="flex flex-col gap-4">
+              <h2 className="font-display text-4xl leading-none">
+                All {LANG_NAMES[feedLang]}uploads from {only.tag.name}
               </h2>
-              <GalleryList items={earlier} />
+              <InfiniteGalleries
+                options={searchQuery({ q: tagSearch(only.tag, feedLang), sort: "date" })}
+                hideRead={hideRead}
+                fresh={new Set(feed.fresh.map((i) => i.id))}
+              />
             </section>
+          ) : !feed.done ? (
+            <CardSkeletons />
+          ) : (
+            <>
+              <section className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-3 font-display text-4xl leading-none">
+                    New for you {fresh > 0 && <Burst className="text-sm">{fresh}</Burst>}
+                  </h2>
+                  {fresh > 0 && (
+                    <Button variant="outline" className="h-11" onClick={markSeen}>
+                      <ChecksIcon /> Mark all seen
+                    </Button>
+                  )}
+                </div>
+                {fresh > 0 ? (
+                  <GalleryList
+                    items={feed.fresh}
+                    fresh={new Set(feed.fresh.map((i) => i.id))}
+                    reasons={reasons}
+                  />
+                ) : (
+                  <p className="font-meta text-sm text-muted-foreground">
+                    You're all caught up. New {LANG_NAMES[feedLang]}uploads will show here.
+                  </p>
+                )}
+              </section>
+              {feed.earlier.length > 0 && (
+                <section className="flex flex-col gap-4">
+                  <h2 className="font-display text-4xl leading-none">Earlier</h2>
+                  <GalleryList items={feed.earlier} hideRead={hideRead} reasons={reasons} />
+                  <p className="text-center font-meta text-xs text-muted-foreground">
+                    That's the latest 25 from each. Pick a follow above to see all of its uploads.
+                  </p>
+                </section>
+              )}
+            </>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/** Find someone to follow, take a suggestion from your taste, or unfollow. */
+function FollowEditor({ follows }: { follows: readonly Follow[] }) {
+  const have = new Set(follows.map((x) => x.id));
+  const { picks } = useTaste();
+  const ideas = [...picks.makers, ...picks.tags].filter((t) => !have.has(t.id));
+  return (
+    <div className="flex max-w-2xl flex-col gap-3 border-2 border-foreground p-4">
+      <TagPicker label="Find an artist, group or tag to follow" have={have} onPick={toggleFollow} />
+      {ideas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-meta text-xs text-muted-foreground">You seem to like</span>
+          {ideas.map((t) => (
+            <Button key={t.id} variant="outline" size="sm" onClick={() => toggleFollow(t)}>
+              + {tagLabel(t)}
+            </Button>
+          ))}
+        </div>
+      )}
+      {follows.length > 0 && (
+        <ul aria-label="Your follows" className="flex flex-wrap gap-2">
+          {follows.map((x) => (
+            <li key={x.id}>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Unfollow ${x.tag.name}`}
+                title="Unfollow"
+                onClick={() => toggleFollow(x.tag)}
+              >
+                {tagLabel(x.tag)} <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -151,7 +252,7 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 border-2 border-foreground px-3 font-meta text-xs [&_svg]:size-3.5",
+        "inline-flex h-11 items-center gap-1.5 border-2 border-foreground px-3 font-meta text-xs whitespace-nowrap md:h-9",
         on ? "bg-foreground text-background" : "bg-background hover:bg-muted",
       )}
     >

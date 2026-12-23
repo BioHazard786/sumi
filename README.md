@@ -6,6 +6,7 @@
 - **Clean titles:** `(C102) [Circle (Artist)] Original | Translated [English]` shows as the title, with circle and artist under it.
 - **Versions and series:** translations of one work share a card, and sequels are found from their titles. nhentai links neither.
 - **For you:** ranked in your browser from what you rate, favorite, finish and turn down.
+- **New:** the latest uploads from artists, groups and tags you follow, in the language you pick. They stay new until you read them or mark them seen.
 - **Up next:** after the last page comes the next part, then read later, then a pick for you.
 - **Library:** search everything you've kept as you type, offline too. Favorites, read later and history live in your browser (IndexedDB via Dexie). With an API key, favorites also sync to your nhentai account and can be imported from it.
 - **Offline:** "Download" on a gallery caches its pages, so it opens with no network.

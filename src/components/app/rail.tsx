@@ -16,6 +16,7 @@ import {
 import { db } from "@/lib/db";
 import { useFeed } from "@/lib/feed";
 import { usePrefs } from "@/lib/settings";
+import { groupWorks } from "@/lib/works";
 import { Burst } from "./sfx";
 import {
   Sidebar,
@@ -57,8 +58,7 @@ export function Rail() {
   const favs = useLiveQuery(() => db.favorites.count(), [], 0);
   const later = useLiveQuery(() => db.later.count(), [], 0);
   const feed = useFeed();
-  const { feedSeenId } = usePrefs();
-  const unread = feed.done ? feed.unread(feedSeenId) : 0;
+  const unread = feed.done ? groupWorks(feed.fresh, "").length : 0;
 
   const nav = [
     { to: "/", label: "Home", icon: HouseIcon },

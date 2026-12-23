@@ -109,11 +109,25 @@ export async function limited<T>(f: () => Promise<T>) {
   }
 }
 
-export const taggedQuery = (tagId: number) =>
+/** A tag as a search query, narrowed to a language when one is given. */
+export const tagSearch = (tag: Tag, lang: string) =>
+  `${tag.type}:"${tag.name}"${lang && ` language:"${lang}"`}`;
+
+/**
+ * A follow's 25 newest uploads. nhentai does the language filtering: under a busy tag only a few
+ * of the 25 newest are in any one language, so filtering them here would hide most of it.
+ */
+export const feedQuery = (tag: Tag, lang: string) =>
   queryOptions({
-    queryKey: ["tagged", tagId],
+    queryKey: ["feed", tag.id, lang],
     queryFn: () =>
-      limited(async () => taggedFn({ data: { tagId, page: 1, key: await getApiKey() } })),
+      limited(async () => {
+        const key = await getApiKey();
+        const r = lang
+          ? await searchFn({ data: { query: tagSearch(tag, lang), sort: "date", page: 1, key } })
+          : await taggedFn({ data: { tagId: tag.id, page: 1, key } });
+        return r.result;
+      }),
     staleTime: 15 * 60_000,
     retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),
   });

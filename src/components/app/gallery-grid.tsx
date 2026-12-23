@@ -129,9 +129,11 @@ export function GalleryList({
 export function InfiniteGalleries({
   options,
   hideRead,
+  fresh,
 }: {
   options: ReturnType<typeof searchQuery>;
   hideRead?: boolean;
+  fresh?: ReadonlySet<number>;
 }) {
   const q = useInfiniteQuery({ ...options, placeholderData: keepPreviousData });
   const items = useMemo(() => {
@@ -176,7 +178,7 @@ export function InfiniteGalleries({
 
   return (
     <>
-      <GalleryList items={items} hideRead={hideRead} />
+      <GalleryList items={items} hideRead={hideRead} fresh={fresh} />
       <div ref={sentinel} className="flex justify-center py-8">
         {hasNextPage && (
           <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>

@@ -40,7 +40,9 @@ export const DEFAULTS = {
   browseSort: "date" as Sort,
   browseLang: "" as "" | "english" | "japanese" | "chinese",
   browseCat: "" as "" | "doujinshi" | "manga",
-  /** Highest gallery id seen on /new: anything above it is "new". */
+  /** /new: only uploads in this language; "" is all of them. */
+  feedLang: "" as "" | "english" | "japanese" | "chinese",
+  /** /new: uploads above this id are new. "Mark all seen" moves it; 0 is never visited. */
   feedSeenId: 0,
 };
 export type Prefs = typeof DEFAULTS;
