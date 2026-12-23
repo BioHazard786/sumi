@@ -207,6 +207,14 @@ body {
     scale: 1 0.1;
   }
 }
+@keyframes cheer {
+  from {
+    scale: 1.06 0.92;
+  }
+  to {
+    scale: 0.96 1.06;
+  }
+}
 @keyframes sway {
   from {
     rotate: -5deg;

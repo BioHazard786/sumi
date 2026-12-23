@@ -37,11 +37,11 @@ export function CardSkeletons({ n = 10 }: { n?: number }) {
 
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="relative isolate mx-auto mt-16 mb-10 w-full max-w-md">
+    <div className="relative isolate mx-auto mt-16 mb-20 w-full max-w-md">
       <MangaPanel
-        art="city"
-        shape="0 0,100 12,100 100,0 100"
-        className="absolute top-8 -right-3 -bottom-8 left-1/2 -z-10 md:-right-14"
+        art="beats"
+        shape="0 0,100 0,98 100,0 100"
+        className="absolute -right-2 -bottom-14 left-[18%] -z-10 h-24 md:-right-14"
       />
       <MangaPanel shape="0 0,100 0,100 88,0 100" className="flex">
         <Mascot pose="sit" className="absolute bottom-[calc(100%-4px)] left-8 w-16" />

@@ -20,8 +20,11 @@ function Face({ mood = "awake" }: { mood?: "awake" | "asleep" | "ouch" }) {
     <>
       <path d="M24 57C26 50 30 45 35 41" className="stroke-background" {...line} strokeWidth={3} />
       {mood === "awake" ? (
-        // --look: -1 to 1, set by the scroll mascot to glance where the page is going.
-        <g className="[transform-box:fill-box] origin-center motion-safe:animate-[blink_5s_infinite]">
+        // --look: -1 to 1, set by the scroll mascot to glance where it hops.
+        <g
+          data-eyes
+          className="[transform-box:fill-box] origin-center motion-safe:animate-[blink_5s_infinite]"
+        >
           <ellipse cx="37" cy="63" rx="7" ry="9" className="fill-background" />
           <ellipse cx="63" cy="63" rx="7" ry="9" className="fill-background" />
           <g style={{ translate: "calc(var(--look, 0) * 3px) 0" }}>
@@ -171,55 +174,134 @@ export function Mascot({ pose, className }: { pose: keyof typeof POSES; classNam
   );
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** How far a hop reaches, px. */
+const HOP = 50;
+const PEEK_IN = "cubic-bezier(.165,.84,.82,.78)";
+
 /**
  * Pota peeks in from the right edge at your place on the page, like a scrollbar thumb: drag to
- * scroll, tap for the top. Hidden in the reader and on pages with next to nothing to scroll.
+ * scroll, tap for the top. It doesn't track the scroll but hops after it, a wind-up and a jump at
+ * a time (timings from capy.ai's yuzu). Hidden in the reader and on pages with little to scroll.
  */
 export function ScrollMascot() {
-  const reading = useRouterState({ select: (s) => s.location.pathname.endsWith("/read") });
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const ref = useRef<HTMLButtonElement>(null);
+  const peek = useRef<HTMLSpanElement>(null);
+  const body = useRef<HTMLSpanElement>(null);
   const drag = useRef<{ y: number; moved: boolean }>(null);
+  /** Slip out of sight, then come back wherever the page is by then. */
+  const duck = useRef<(ms: number, hold: number) => void>(() => {});
+  const blink = () =>
+    body.current
+      ?.querySelector("[data-eyes]")
+      ?.animate({ scale: ["1 1", "1 0.1", "1 1"] }, { duration: 160 });
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const [el, side, blob] = [ref.current!, peek.current!, body.current!];
     const root = document.documentElement;
-    let last = scrollY;
-    let frame = 0;
-    let calm = 0;
-    const draw = () => {
-      frame = 0;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    let live = true;
+    let at = 0;
+    let target = 0;
+    let hopping = false;
+    let away = false;
+
+    const place = (y: number) => {
+      at = y;
+      el.style.translate = `0 ${y}px`;
+    };
+    const measure = () => {
       const room = root.scrollHeight - innerHeight;
       // Hidden, not left out: the prebuilt shell always has it, and hydration needs a match.
-      el.hidden = reading || room < innerHeight / 2;
+      el.hidden = path.endsWith("/read") || room < innerHeight / 2;
       const track = el.parentElement!.clientHeight - el.offsetHeight;
-      el.style.translate = `0 ${Math.min(1, Math.max(0, scrollY / room)) * track}px`;
-      // Leans into the scroll, then settles.
-      const lean = Math.max(-1, Math.min(1, (scrollY - last) / 40));
-      last = scrollY;
-      el.style.setProperty("--lean", String(lean));
-      el.style.setProperty("--look", String(-Math.sign(lean)));
-      clearTimeout(calm);
-      calm = window.setTimeout(() => {
-        el.style.setProperty("--lean", "0");
-        el.style.setProperty("--look", "0");
-      }, 140);
+      target = Math.min(1, Math.max(0, scrollY / Math.max(1, room))) * track;
     };
-    const queue = () => (frame ||= requestAnimationFrame(draw));
-    draw();
-    addEventListener("scroll", queue, { passive: true });
-    addEventListener("resize", queue);
+    const chase = async () => {
+      if (hopping || away) return;
+      hopping = true;
+      while (live && !away && !drag.current?.moved && !el.hidden && Math.abs(target - at) >= 2) {
+        const from = at;
+        const by = Math.max(-HOP, Math.min(HOP, target - at));
+        body.current?.style.setProperty("--look", String(-Math.sign(by)));
+        blob.animate(
+          [
+            { scale: "1 1", easing: "ease-in-out" },
+            { scale: "0.87 1.19", offset: 7 / 18, easing: "ease-in-out" },
+            { scale: "1.08 1", offset: 14 / 18, easing: "ease-in-out" },
+            { scale: "1 1" },
+          ],
+          750,
+        );
+        place(from + by);
+        await el
+          .animate(
+            [
+              { translate: `0 ${from}px`, easing: "cubic-bezier(.45,0,.55,1)" },
+              {
+                translate: `0 ${from + 0.95 * by}px`,
+                offset: 25 / 33,
+                easing: "cubic-bezier(.5,1,.89,1)",
+              },
+              { translate: `0 ${from + by}px` },
+            ],
+            { delay: 360, duration: 330, fill: "backwards" },
+          )
+          .finished.catch(() => {}); // cancelled by a drag
+      }
+      hopping = false;
+    };
+    const follow = () => {
+      measure();
+      if (still.matches || drag.current?.moved) place(target);
+      else chase();
+    };
+    duck.current = async (ms, hold) => {
+      if (away) return;
+      if (still.matches) return follow();
+      away = true;
+      const out = side.animate(
+        { translate: ["0 0", "120% 0"] },
+        { duration: ms, easing: "ease-out", fill: "forwards" },
+      );
+      await sleep(ms + hold);
+      if (!live) return;
+      el.getAnimations().forEach((a) => a.cancel());
+      measure();
+      place(target);
+      out.cancel();
+      await side
+        .animate({ translate: ["120% 0", "0 0"] }, { duration: 1400, easing: PEEK_IN })
+        .finished.catch(() => {});
+      side.animate({ scale: ["1 1", "1.15 1", "0.95 1", "1 1"] }, 370);
+      away = false;
+      if (live) follow();
+    };
+
+    // Every page gets its own entrance.
+    measure();
+    duck.current(0, 300);
+    let next = 0;
+    const blinks = () => {
+      if (!still.matches) blink();
+      next = window.setTimeout(blinks, 3000 + Math.random() * 4000);
+    };
+    next = window.setTimeout(blinks, 3000);
+    addEventListener("scroll", follow, { passive: true });
+    addEventListener("resize", follow);
     // Lists grow as they load.
-    const ro = new ResizeObserver(queue);
+    const ro = new ResizeObserver(follow);
     ro.observe(document.body);
     return () => {
-      removeEventListener("scroll", queue);
-      removeEventListener("resize", queue);
+      live = false;
+      removeEventListener("scroll", follow);
+      removeEventListener("resize", follow);
       ro.disconnect();
-      cancelAnimationFrame(frame);
-      clearTimeout(calm);
+      clearTimeout(next);
+      for (const x of [el, side, blob]) x.getAnimations().forEach((a) => a.cancel());
     };
-  }, [reading]);
+  }, [path]);
 
   return (
     <div className="pointer-events-none fixed top-22 right-0 bottom-4 z-[15] w-8">
@@ -229,7 +311,8 @@ export function ScrollMascot() {
         hidden
         aria-label="Back to top"
         title="Drag to scroll, tap for the top"
-        className="pointer-events-auto absolute top-0 right-0 h-11 w-8 touch-none overflow-x-clip select-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        className="group/pota pointer-events-auto absolute top-0 right-0 h-11 w-8 touch-none select-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        onPointerEnter={blink}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { y: e.clientY, moved: false };
@@ -237,8 +320,10 @@ export function ScrollMascot() {
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || (!d.moved && Math.abs(e.clientY - d.y) < 5)) return;
-          d.moved = true;
           const el = e.currentTarget;
+          // In hand it follows at once, no hopping.
+          if (!d.moved) el.getAnimations().forEach((a) => a.cancel());
+          d.moved = true;
           const track = el.parentElement!.getBoundingClientRect();
           const at =
             (e.clientY - track.top - el.offsetHeight / 2) / (track.height - el.offsetHeight);
@@ -254,10 +339,19 @@ export function ScrollMascot() {
           if (dragged) return;
           const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
           scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
+          duck.current(300, 800);
         }}
       >
-        <span className="absolute inset-0 grid origin-right place-items-center transition-[rotate] duration-200 motion-safe:rotate-[calc(var(--lean,0)*-25deg)]">
-          <Mascot pose="thumb" className="w-11 shrink-0 -rotate-90" />
+        <span
+          ref={peek}
+          className="absolute inset-0 origin-right transition-[translate,scale] delay-300 duration-400 ease-out group-hover/pota:translate-x-[12%] group-hover/pota:delay-0 group-hover/pota:duration-300 group-active/pota:scale-x-[0.87] group-active/pota:scale-y-[1.08] group-active/pota:delay-0 group-active/pota:duration-150"
+        >
+          <span
+            ref={body}
+            className="grid size-full origin-right place-items-center [&_[data-eyes]]:animate-none"
+          >
+            <Mascot pose="thumb" className="w-11 shrink-0 -rotate-90" />
+          </span>
         </span>
       </button>
     </div>

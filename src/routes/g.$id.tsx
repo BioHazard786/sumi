@@ -116,13 +116,19 @@ function Detail({ g }: { g: Gallery }) {
           .
         </p>
       )}
-      <div className="group grid gap-6 md:grid-cols-[18rem_1fr]">
+      <div className="group grid gap-6 md:grid-cols-[21rem_1fr]">
         <div className="relative isolate w-full max-w-[17rem] self-start max-md:mb-6">
-          {/* Behind the cover, sticking out to the side and below. */}
+          {/* Two of its own pages, behind the cover and sticking out to the side and below. */}
           <MangaPanel
-            art="city"
-            shape="0 10,100 0,100 100,0 100"
-            className="absolute top-1/4 -right-10 -bottom-6 left-1/3 -z-10 max-md:-right-20 md:-right-4"
+            pictures={[
+              g.pages[Math.floor(g.pages.length / 3)],
+              g.pages[Math.floor(g.pages.length / 2)],
+            ]
+              .filter((p) => p !== undefined && p !== g.pages[0])
+              .map((p) => (offline ? imgUrl(p!.path) : thumbUrl(p!.thumbnail)))}
+            stacked
+            shape="0 6,100 0,100 100,0 100"
+            className="absolute top-[12%] -right-20 -bottom-6 left-[62%] -z-10 md:-right-16"
           />
           <div className="overflow-hidden border-2 border-foreground bg-muted">
             <img

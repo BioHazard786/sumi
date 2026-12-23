@@ -31,7 +31,7 @@ function Home() {
 
   return (
     <div className="flex flex-col gap-12">
-      <Splash current={current} ready={!!reading} />
+      <Splash current={current} recent={others} ready={!!reading} />
 
       {others.length > 0 && (
         <section>
@@ -53,17 +53,28 @@ function Home() {
 }
 
 /** The opening spread: the title panel, and across a slanted gutter the gallery you're in. */
-function Splash({ current, ready }: { current?: Progress; ready: boolean }) {
+function Splash({
+  current,
+  recent,
+  ready,
+}: {
+  current?: Progress;
+  recent: readonly Progress[];
+  ready: boolean;
+}) {
   const { titleLang, coverBlur } = usePrefs();
   const fmt = useFormatForDisplay();
   const title = current && itemTitle(current.item, titleLang);
   return (
-    <section className="relative isolate mb-14 grid auto-rows-fr pt-6 md:mb-16 md:pt-10 md:grid-cols-2">
-      {/* Peeks out under the panels. */}
+    <section className="relative isolate mb-20 grid auto-rows-fr pt-6 md:mb-24 md:pt-10 md:grid-cols-2">
+      {/* Peeks out under the panels: what you read last, or stock beats to begin with. */}
       <MangaPanel
-        art="city"
+        art="beats"
+        pictures={
+          recent.length > 2 ? recent.slice(0, 4).map((r) => thumbUrl(r.item.thumbnail)) : []
+        }
         shape="0 0,100 0,97 100,0 100"
-        className="absolute right-[-0.75rem] -bottom-8 left-1/4 -z-10 h-1/2 md:-right-6 md:left-[56%]"
+        className="absolute -right-2 -bottom-16 left-[12%] -z-10 h-28 md:-right-6 md:-bottom-20 md:left-[52%] md:h-32"
       />
       <MangaPanel
         shape="0 0,100 0,100 90,0 100"

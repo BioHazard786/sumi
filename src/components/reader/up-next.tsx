@@ -7,6 +7,8 @@ import { FavButton, LaterButton } from "@/components/app/action-buttons";
 import { useCollections } from "@/components/app/collections";
 import { useWorkProgress } from "@/components/app/gallery-grid";
 import { Rating } from "@/components/app/gallery-marks";
+import { Bubble } from "@/components/app/manga-panel";
+import { Mascot } from "@/components/app/mascot";
 import type { useRelatives } from "@/components/app/versions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -107,6 +109,15 @@ export function UpNext({
     >
       <div className="my-auto flex w-full max-w-md flex-col gap-6">
         <div data-controls className="flex flex-col gap-2">
+          <div className="flex items-start gap-1 border-b-2 border-foreground">
+            <Mascot
+              pose="sit"
+              className="-mb-1 ml-2 w-20 origin-bottom motion-safe:animate-[cheer_700ms_ease-in-out_infinite_alternate]"
+            />
+            <Bubble left className="mt-1 mb-6 rotate-2">
+              The end! How was it?
+            </Bubble>
+          </div>
           <p className="line-clamp-1 font-meta text-xs text-muted-foreground">Finished: {title}</p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Rating item={item} />
