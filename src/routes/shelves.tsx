@@ -5,8 +5,8 @@ import { useState } from "react";
 import { z } from "zod";
 import { db, type Mark } from "@/lib/db";
 import { deleteShelf, renameShelf, toggleShelf } from "@/lib/lists";
-import { EmptyState, GalleryList } from "@/components/app/gallery-grid";
-import { StackTile, stackGridClass, tileClass } from "@/components/app/stack-tile";
+import { EmptyState, GalleryList, gridClass } from "@/components/app/gallery-grid";
+import { StackTile, tileClass } from "@/components/app/stack-tile";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,7 +57,7 @@ function Overview({ shelves }: { shelves: Shelf[] }) {
         )}
       </header>
       {shelves.length ? (
-        <ul className={stackGridClass}>
+        <ul className={gridClass}>
           {shelves.map((x) => (
             <li key={x.name}>
               <Link to="/shelves" search={{ s: x.name }} className={tileClass}>
