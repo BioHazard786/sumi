@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useLiveQuery } from "dexie-react-hooks";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { searchQuery } from "@/lib/queries";
 import type { ListItem } from "@/lib/nh-schema";
 import { usePrefs } from "@/lib/settings";
@@ -19,6 +18,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { GalleryCard } from "./gallery-card";
+import { MangaPanel } from "./manga-panel";
+import { Mascot } from "./mascot";
 import { Sfx } from "./sfx";
 
 export const gridClass =
@@ -36,15 +37,22 @@ export function CardSkeletons({ n = 10 }: { n?: number }) {
 
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <MagnifyingGlassIcon />
-        </EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{children}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <div className="relative isolate mx-auto mt-16 mb-10 w-full max-w-md">
+      <MangaPanel
+        art="city"
+        shape="0 0,100 12,100 100,0 100"
+        className="absolute top-8 -right-3 -bottom-8 left-1/2 -z-10 md:-right-14"
+      />
+      <MangaPanel shape="0 0,100 0,100 88,0 100" className="flex">
+        <Mascot pose="sit" className="absolute bottom-[calc(100%-4px)] left-8 w-16" />
+        <Empty className="pt-8 pb-14">
+          <EmptyHeader>
+            <EmptyTitle>{title}</EmptyTitle>
+            <EmptyDescription>{children}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </MangaPanel>
+    </div>
   );
 }
 

@@ -27,6 +27,7 @@ import {
   LaterButton,
   useIsOffline,
 } from "@/components/app/action-buttons";
+import { MangaPanel } from "@/components/app/manga-panel";
 import { saveOffline } from "@/lib/offline";
 import { CollectButton, InCollections, useCollections } from "@/components/app/collections";
 import { GalleryList } from "@/components/app/gallery-grid";
@@ -116,13 +117,23 @@ function Detail({ g }: { g: Gallery }) {
         </p>
       )}
       <div className="group grid gap-6 md:grid-cols-[18rem_1fr]">
-        <img
-          src={thumbUrl(g.cover.path)}
-          alt={`Cover of ${title}`}
-          width={g.cover.width}
-          height={g.cover.height}
-          className={cn("w-full max-w-xs border-2 border-foreground", blurClass(coverBlur))}
-        />
+        <div className="relative isolate w-full max-w-[17rem] self-start max-md:mb-6">
+          {/* Behind the cover, sticking out to the side and below. */}
+          <MangaPanel
+            art="city"
+            shape="0 10,100 0,100 100,0 100"
+            className="absolute top-1/4 -right-10 -bottom-6 left-1/3 -z-10 max-md:-right-20 md:-right-4"
+          />
+          <div className="overflow-hidden border-2 border-foreground bg-muted">
+            <img
+              src={thumbUrl(g.cover.path)}
+              alt={`Cover of ${title}`}
+              width={g.cover.width}
+              height={g.cover.height}
+              className={cn("w-full", blurClass(coverBlur))}
+            />
+          </div>
+        </div>
         <div className="flex min-w-0 flex-col gap-4">
           <h1 className="font-display text-5xl leading-[0.95] md:text-6xl">{title}</h1>
           {(by || part) && (

@@ -196,6 +196,26 @@ body {
   }
 }
 
+/* Mascot: components/app/mascot.tsx. */
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    scale: 1 1;
+  }
+  97% {
+    scale: 1 0.1;
+  }
+}
+@keyframes sway {
+  from {
+    rotate: -5deg;
+  }
+  to {
+    rotate: 5deg;
+  }
+}
+
 /* The 読了 hanko slamming down: Stamp in components/app/sfx.tsx. */
 @keyframes stamp {
   from {

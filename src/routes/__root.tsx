@@ -9,7 +9,8 @@ import { CommandMenu } from "../components/app/command-menu";
 import { HotkeyHelp } from "../components/app/hotkey-help";
 import { PwaUpdater } from "../components/app/pwa";
 import { AnnouncementStrip, Rail } from "../components/app/rail";
-import { Sfx } from "../components/app/sfx";
+import { Bubble, MangaPanel } from "../components/app/manga-panel";
+import { Mascot, ScrollMascot } from "../components/app/mascot";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "../components/ui/sidebar";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { BlurToggle } from "../components/app/blur-toggle";
@@ -46,14 +47,19 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   component: Shell,
   // The reader and gallery routes show their own errors; this is the fallback for the rest.
   notFoundComponent: () => (
-    <div className="py-16">
-      <p className="font-comic text-xl text-primary-foreground">
-        <span className="bg-primary px-2">404!</span>
-      </p>
-      <h1 className="font-display text-7xl leading-none">
-        Page not found{" "}
-        <Sfx word="zudon" tone="pink" className="ml-1 h-[0.5em] -rotate-6 align-top" />
-      </h1>
+    <div className="relative isolate mx-auto mt-10 mb-40 max-w-2xl">
+      <MangaPanel
+        art="speed"
+        className="absolute -top-6 -right-2 left-1/3 -z-10 h-40 md:-right-10"
+      />
+      <MangaPanel shape="0 0,100 0,100 82,0 100" className="px-6 pt-10 pb-24">
+        <p className="font-comic text-xl text-primary-foreground">
+          <span className="bg-primary px-2">404!</span>
+        </p>
+        <h1 className="font-display text-7xl leading-none">Page not found</h1>
+        <Mascot pose="crash" className="absolute right-6 -bottom-16 w-36" />
+        <Bubble className="absolute right-36 bottom-2 -rotate-3">Wrong page!</Bubble>
+      </MangaPanel>
     </div>
   ),
 });
@@ -98,11 +104,13 @@ function Shell() {
                   </CdnReady>
                 </Suspense>
               </div>
-              <footer className="border-t-2 border-foreground px-4 py-4 font-meta text-xs text-muted-foreground md:px-8">
+              <footer className="relative mt-6 border-t-2 border-foreground px-4 py-4 font-meta text-xs text-muted-foreground md:px-8">
+                <Mascot pose="sleep" className="absolute right-10 bottom-full w-16" />
                 Favorites, read later and progress are stored in this browser. Self-hosted; not
                 affiliated with nhentai.
               </footer>
             </SidebarInset>
+            <ScrollMascot />
             <HotkeyHelp />
             <PwaUpdater />
           </SidebarProvider>
