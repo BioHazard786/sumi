@@ -1,0 +1,3 @@
+[test]
+# Before any test module loads, so Dexie finds IndexedDB when it initialises.
+preload = ["fake-indexeddb/auto"]

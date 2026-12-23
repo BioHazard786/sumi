@@ -1,0 +1,1 @@
+{ "ignorePatterns": ["public/sakuga-vfx/**", ".output/**", "dist/**", "src/routeTree.gen.ts"] }

@@ -1,0 +1,230 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource/bebas-neue";
+@import "@fontsource/space-mono";
+@import "@fontsource/bangers";
+
+/* Sumi is light-only. Without this, Tailwind's `dark:` follows the OS theme and half-darkens
+   shadcn parts (an outline button turns see-through) on a dark desktop. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+@theme inline {
+  --font-display: "Bebas Neue", Impact, sans-serif;
+  --font-heading: var(--font-display);
+  --font-sans: "Space Mono", ui-monospace, monospace;
+  --font-comic: "Bangers", "Comic Sans MS", cursive;
+  --font-meta: "Inter Variable", "Inter", system-ui, sans-serif;
+  /* DESIGN.md action-strong: darker pink for small status marks and highlights. */
+  --color-action-strong: #c71585;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #fff;
+  --foreground: #000;
+  --card: #fff;
+  --card-foreground: #000;
+  --popover: #fff;
+  --popover-foreground: #000;
+  --primary: #ff69b4;
+  --primary-foreground: #000;
+  --secondary: #ffb6da;
+  --secondary-foreground: #000;
+  --muted: #f5f5f5;
+  --muted-foreground: #6b6b6b;
+  --accent: #ffe0f0;
+  --accent-foreground: #000;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #000;
+  --input: #dedede;
+  --ring: #000;
+  --chart-1: #ff69b4;
+  --chart-2: #c71585;
+  --chart-3: #ffb6da;
+  --chart-4: #3d3d3d;
+  --chart-5: #000;
+  --radius: 0.25rem;
+  --sidebar: #000;
+  --sidebar-foreground: #fff;
+  --sidebar-primary: #ff69b4;
+  --sidebar-primary-foreground: #000;
+  --sidebar-accent: #ff69b4;
+  --sidebar-accent-foreground: #000;
+  --sidebar-border: #3d3d3d;
+  --sidebar-ring: #ff69b4;
+}
+
+/* Manga layer: halftone dots (colour via text-*). */
+.halftone {
+  background-image: radial-gradient(currentColor 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+/* Rail texture: the black column is "owned" by a faint dot screen (desktop + mobile sheet). */
+[data-slot="sidebar-inner"],
+[data-slot="sidebar"][data-mobile="true"] {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+/*
+ * Capy press, for buttons only (cards stay flat): a hard bottom-left shadow; on hover the
+ * button sinks flush into it. Size with [--press:3px]; default 2px.
+ */
+@utility press {
+  /* Through --tw-shadow so ring-* utilities (which also write box-shadow) compose with it. */
+  --tw-shadow: calc(var(--press, 2px) * -1) var(--press, 2px) 0 0 var(--color-foreground);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  transition:
+    translate 150ms ease-out,
+    box-shadow 150ms ease-out;
+  @media (hover: hover) {
+    &:hover {
+      translate: calc(var(--press, 2px) * -1) var(--press, 2px);
+      --tw-shadow: 0 0 0 0 var(--color-foreground);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/*
+ * Sakuga VFX elements (public/sakuga-vfx): Sumi ink + pink over their lavender defaults.
+ * Their defaults sit in :where(:root), so these win without !important.
+ */
+:root {
+  --sk-card: var(--background);
+  --sk-ink: var(--foreground);
+  --sk-dim: var(--muted-foreground);
+  --sk-soft: var(--secondary);
+  --sk-pri: var(--primary);
+  --sk-pri-ink: #000;
+  --sk-on-pri: #000;
+  --sk-acc: var(--color-action-strong);
+  --sk-track: var(--input);
+  --sk-r: var(--radius);
+  --sk-bw: 2px;
+  /* The press shadow: hard, bottom-left. */
+  --sk-sh: -2px 2px 0 var(--foreground);
+}
+/* Layered so Tailwind's [&::part(...)] utilities can override per use. */
+@layer base {
+  /* Same hover as the `press` utility: sink flush into the shadow. `translate` composes with the squash's transform. */
+  sakuga-button::part(button) {
+    font: 700 1rem/1 var(--font-sans);
+    transition:
+      translate 150ms ease-out,
+      box-shadow 150ms ease-out;
+  }
+  @media (hover: hover) {
+    sakuga-button::part(button):hover {
+      translate: -2px 2px;
+      box-shadow: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    sakuga-button::part(button) {
+      transition: none;
+    }
+  }
+  sakuga-button:not(:defined) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.75rem;
+  }
+  /* Its frames are painted lavender + pink, so tone them to manga ink. The drawing overflows on purpose. */
+  sakuga-toggle {
+    filter: grayscale(1);
+    margin: 0;
+  }
+}
+
+/* The 読了 hanko slamming down: Stamp in components/app/sfx.tsx. */
+@keyframes stamp {
+  from {
+    scale: 3;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}

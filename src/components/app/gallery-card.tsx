@@ -1,0 +1,138 @@
+import { Link } from "@tanstack/react-router";
+import { DownloadSimpleIcon, HeartIcon, StarIcon, XIcon } from "@phosphor-icons/react";
+import { thumbUrl } from "@/lib/img";
+import { itemLanguage, itemTitle, type ListItem } from "@/lib/nh-schema";
+import { blurClass, usePrefs } from "@/lib/settings";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { FavButton, LaterButton, useIsOffline } from "./action-buttons";
+import { Burst, Sfx, Stamp } from "./sfx";
+
+export type CardMarks = {
+  /** Share of pages read, 0 to 1: a bar while reading, the 読了 stamp once finished. */
+  progress?: number;
+  rating?: number;
+  /** Blacklisted (blur mode): the cover stays blurred until hovered. */
+  blurred?: boolean;
+  /** Unseen on the follow feed. */
+  fresh?: boolean;
+  /** Shows a remove button on the cover, e.g. "Remove from history". */
+  onRemove?: () => void;
+  removeLabel?: string;
+};
+
+export function GalleryCard({
+  item,
+  progress,
+  rating,
+  blurred,
+  fresh,
+  onRemove,
+  removeLabel = "Remove from history",
+}: { item: ListItem } & CardMarks) {
+  const { titleLang, coverBlur } = usePrefs();
+  const title = itemTitle(item, titleLang);
+  const offline = useIsOffline(item.id);
+  const done = progress !== undefined && progress >= 1;
+  const lang = itemLanguage(item);
+
+  return (
+    <Card variant="panel" size="sm" className="group relative w-full gap-0 py-0">
+      <Link
+        to="/g/$id"
+        params={{ id: item.id }}
+        className="relative block bg-muted"
+        aria-label={title}
+      >
+        <img
+          src={thumbUrl(item.thumbnail)}
+          alt=""
+          loading="lazy"
+          width={item.thumbnail_width ?? 250}
+          height={item.thumbnail_height ?? 353}
+          // One ratio for every card (nhentai's 250x353), so rows line up whatever the cover's shape.
+          className={cn(
+            "aspect-[250/353] w-full object-cover object-top",
+            // A blacklisted cover (blur mode) always reveals on hover; the privacy mode decides itself.
+            blurClass(coverBlur === "off" && blurred ? "hover" : coverBlur),
+          )}
+        />
+        {fresh && (
+          <Burst className="absolute -top-2 -right-2 min-w-[4.5em] rotate-12 text-sm">
+            <span className="flex items-center">
+              <Sfx word="pon" className="mr-0.5 text-[0.9em]" />
+              NEW
+            </span>
+          </Burst>
+        )}
+        {done && <Stamp className="absolute right-2 bottom-2 text-lg" />}
+        <div className="absolute top-2 left-2 flex gap-1">
+          {lang && (
+            <Stamp label={lang.name} className="size-7 text-sm">
+              {lang.seal}
+            </Stamp>
+          )}
+          {offline && (
+            <Badge variant="comic">
+              <DownloadSimpleIcon /> offline
+            </Badge>
+          )}
+        </div>
+        {progress !== undefined && !done && (
+          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-foreground/60">
+            <div
+              className="h-full bg-primary"
+              style={{ width: `${Math.min(100, progress * 100)}%` }}
+            />
+          </div>
+        )}
+      </Link>
+      {/* Outside the cover link: a button can't sit inside an anchor. */}
+      {onRemove && (
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label={`${removeLabel}: ${title}`}
+          title={removeLabel}
+          onClick={onRemove}
+          className="absolute top-2 right-2 z-10 bg-background"
+        >
+          <XIcon />
+        </Button>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 border-t-2 border-foreground p-3">
+        <Link
+          to="/g/$id"
+          params={{ id: item.id }}
+          tabIndex={-1}
+          title={title}
+          className="line-clamp-2 font-display text-lg leading-[0.95] tracking-wide hover:underline"
+        >
+          {title}
+        </Link>
+        <div className="mt-auto flex items-center gap-2 font-meta text-xs text-muted-foreground">
+          <span>{item.num_pages}p</span>
+          {item.num_favorites > 0 && (
+            <span className="inline-flex items-center gap-0.5">
+              <HeartIcon className="size-3" /> {item.num_favorites.toLocaleString()}
+            </span>
+          )}
+          {!!rating && (
+            <span
+              className="inline-flex items-center gap-0.5 text-primary"
+              title={`Rated ${rating}/5`}
+            >
+              <StarIcon weight="fill" className="size-3" /> {rating}
+            </span>
+          )}
+          <div className="ml-auto flex gap-1">
+            <FavButton item={item} title={title} />
+            <LaterButton item={item} title={title} />
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}

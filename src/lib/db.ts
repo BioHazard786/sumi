@@ -1,0 +1,106 @@
+import Dexie from "dexie";
+import type { EntityTable, Table } from "dexie";
+import type { Gallery, ListItem, Tag } from "./nh-schema";
+
+export type Fav = { id: number; item: ListItem; addedAt: number };
+export type Later = {
+  id: number;
+  item: ListItem;
+  gallery?: Gallery;
+  offline: 0 | 1;
+  addedAt: number;
+};
+export type Progress = {
+  id: number;
+  item: ListItem;
+  page: number;
+  numPages: number;
+  updatedAt: number;
+};
+export type Setting = { key: string; value: unknown };
+/** A followed artist, group, parody or tag; `id` is the tag id. */
+export type Follow = { id: number; tag: Tag; addedAt: number };
+/** One saved page; the image fields are copied so /saved renders without the gallery. */
+export type Bookmark = {
+  id: number;
+  page: number;
+  path: string;
+  width: number;
+  height: number;
+  item: ListItem;
+  addedAt: number;
+};
+/** Personal marks on a gallery: a 1–5 rating and the shelves it sits on. */
+export type Mark = {
+  id: number;
+  item: ListItem;
+  rating: number;
+  shelves: string[];
+  updatedAt: number;
+};
+
+class SumiDB extends Dexie {
+  favorites!: EntityTable<Fav, "id">;
+  later!: EntityTable<Later, "id">;
+  progress!: EntityTable<Progress, "id">;
+  settings!: EntityTable<Setting, "key">;
+  follows!: EntityTable<Follow, "id">;
+  /** Keyed by [gallery id, page]. */
+  bookmarks!: Table<Bookmark, [number, number]>;
+  marks!: EntityTable<Mark, "id">;
+
+  constructor() {
+    super("sumi");
+    this.version(1).stores({
+      favorites: "id, addedAt",
+      later: "id, addedAt, offline",
+      progress: "id, updatedAt",
+      settings: "key",
+    });
+    this.version(2).stores({
+      follows: "id, addedAt",
+      bookmarks: "[id+page], id, addedAt",
+      marks: "id, rating, *shelves, updatedAt",
+    });
+  }
+}
+
+export const db = new SumiDB();
+
+/** Union by id; a gallery saved in both keeps the earlier `addedAt`. */
+export function mergeFavs(have: Fav[], incoming: Fav[]) {
+  const byId = new Map(have.map((f) => [f.id, f]));
+  for (const f of incoming) {
+    const cur = byId.get(f.id);
+    if (!cur || f.addedAt < cur.addedAt) byId.set(f.id, f);
+  }
+  return [...byId.values()];
+}
+
+const TABLES = [
+  "favorites",
+  "later",
+  "progress",
+  "settings",
+  "follows",
+  "bookmarks",
+  "marks",
+] as const;
+
+/** Backup as JSON. Downloaded page images live in Cache Storage and are not part of it. */
+export async function exportAll() {
+  const out: Record<string, unknown[]> = {};
+  for (const t of TABLES) out[t] = await db.table(t).toArray();
+  // Downloaded galleries keep their snapshot but must be re-downloaded on the new device.
+  out.later = (out.later as Later[]).map((l) => ({ ...l, offline: 0 }));
+  return JSON.stringify({ app: "sumi", version: 1, ...out });
+}
+
+export async function importAll(json: string) {
+  const data = JSON.parse(json) as Record<string, unknown>;
+  if (data.app !== "sumi") throw new Error("Not a Sumi backup");
+  for (const t of TABLES) {
+    const rows = data[t];
+    if (Array.isArray(rows)) await db.table(t).bulkPut(rows);
+  }
+}

@@ -1,0 +1,27 @@
+import { expect, test } from "bun:test";
+import { imgUrl, offlineUrl, setServers, thumbUrl, upstreamUrl } from "./img";
+
+const s = { i: ["https://i1.x", "https://i2.x"], t: ["https://t1.x"] };
+
+test("maps i and t to their own server lists, the same server for the same path", () => {
+  expect(upstreamUrl(s, "i", "galleries/9/1.jpg")).toMatch(
+    /^https:\/\/i[12]\.x\/galleries\/9\/1\.jpg$/,
+  );
+  expect(upstreamUrl(s, "i", "galleries/9/1.jpg")).toBe(upstreamUrl(s, "i", "galleries/9/1.jpg"));
+  expect(upstreamUrl(s, "t", "galleries/9/1t.jpg")).toBe("https://t1.x/galleries/9/1t.jpg");
+});
+
+test("rejects other kinds, traversal and non-gallery paths", () => {
+  expect(upstreamUrl(s, "x", "galleries/9/1.jpg")).toBeNull();
+  expect(upstreamUrl(s, "i", "galleries/../etc/passwd")).toBeNull();
+  expect(upstreamUrl(s, "i", "galleries/9/1.jpg?x=1")).toBeNull();
+  expect(upstreamUrl(s, "i", "//evil.com/a")).toBeNull();
+  expect(upstreamUrl(s, "i", "avatars/1.jpg")).toBeNull();
+});
+
+test("the browser and the proxy pick the same server for a path", () => {
+  setServers(s);
+  const [, , kind, ...rest] = offlineUrl("i", "galleries/9/1.jpg").split("/");
+  expect(upstreamUrl(s, kind, rest.join("/"))).toBe(imgUrl("galleries/9/1.jpg"));
+  expect(thumbUrl("galleries/9/1t.jpg")).toBe("https://t1.x/galleries/9/1t.jpg");
+});
