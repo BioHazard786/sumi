@@ -28,6 +28,7 @@ import {
   useIsOffline,
 } from "@/components/app/action-buttons";
 import { saveOffline } from "@/lib/offline";
+import { CollectButton, InCollections, useCollections } from "@/components/app/collections";
 import { GalleryList } from "@/components/app/gallery-grid";
 import { Series, useRelatives, Versions } from "@/components/app/versions";
 import { JobProgress, Rating, ShelvesMenu, TagBadge } from "@/components/app/gallery-marks";
@@ -76,6 +77,11 @@ function Detail({ g }: { g: Gallery }) {
   const related = useQuery(relatedQuery(g.id));
   const offline = useIsOffline(g.id);
   const kin = useRelatives(g);
+  // A collection that already holds every part found says it better, in your own order.
+  const covered = (useCollections() ?? []).some((c) => {
+    const ids = new Set(c.entries.map((e) => e.item.id));
+    return kin.series.every((i) => ids.has(i.id));
+  });
   const resume = progress && progress.page > 1 && progress.page < g.num_pages ? progress.page : 1;
 
   useHotkey("F", () => toggleFav(item, title));
@@ -146,6 +152,7 @@ function Detail({ g }: { g: Gallery }) {
             <FavButton item={item} title={title} cta />
             <LaterButton item={item} title={title} cta />
             <ShelvesMenu item={item} />
+            <CollectButton item={item} series={kin.series} versions={kin.versions} />
             <DownloadMenu g={g} item={item} title={title} />
           </div>
           <Versions items={kin.versions} />
@@ -168,7 +175,8 @@ function Detail({ g }: { g: Gallery }) {
         </div>
       </div>
 
-      <Series self={g.id} items={kin.series} />
+      <InCollections id={g.id} />
+      {!covered && <Series self={g.id} items={kin.series} />}
 
       <section>
         <h2 className="mb-4 font-display text-4xl leading-none">Pages</h2>

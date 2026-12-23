@@ -5,6 +5,7 @@
 - **Reader:** vertical scroll, single page, or double-page spread. LTR or RTL, three fit modes, pinch zoom, swipe, tap zones, resume where you left off.
 - **Clean titles:** `(C102) [Circle (Artist)] Original | Translated [English]` shows as the title, with circle and artist under it.
 - **Versions and series:** translations of one work share a card, and sequels are found from their titles. nhentai links neither.
+- **Collections:** link prequels, sequels, side stories and alternates by hand, in reading order. A share link carries the whole list, so nothing is stored on a server.
 - **For you:** ranked in your browser from what you rate, favorite, finish and turn down.
 - **New:** the latest uploads from artists, groups and tags you follow, in the language you pick. They stay new until you read them or mark them seen.
 - **Up next:** after the last page comes the next part, then read later, then a pick for you.

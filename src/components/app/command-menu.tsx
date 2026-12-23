@@ -7,6 +7,7 @@ import {
   BookmarksIcon,
   BookOpenIcon,
   BooksIcon,
+  StackIcon,
   EyeSlashIcon,
   RssIcon,
   DiceFiveIcon,
@@ -59,6 +60,7 @@ export function CommandMenu() {
   useHotkey(["G", "N"], () => navigate({ to: "/new" }));
   useHotkey(["G", "S"], () => navigate({ to: "/saved" }));
   useHotkey(["G", "B"], () => navigate({ to: "/shelves" }));
+  useHotkey(["G", "C"], () => navigate({ to: "/collections" }));
   // Panic works everywhere, typing included, and before anything else.
   useHotkey("Shift+Escape", () => void panic(), { ignoreInputs: false });
   useHotkey("Shift+H", () => setPref("coverBlur", prefs.coverBlur === "always" ? "off" : "always"));
@@ -95,6 +97,7 @@ export function CommandMenu() {
     { label: "New from follows", icon: RssIcon, run: () => navigate({ to: "/new" }) },
     { label: "Saved pages", icon: BookmarksIcon, run: () => navigate({ to: "/saved" }) },
     { label: "Shelves", icon: BooksIcon, run: () => navigate({ to: "/shelves" }) },
+    { label: "Collections", icon: StackIcon, run: () => navigate({ to: "/collections" }) },
     {
       label: prefs.coverBlur === "always" ? "Unblur covers" : "Blur all covers",
       icon: EyeSlashIcon,

@@ -24,9 +24,10 @@ const row = (item: ListItem, page: number): Progress => ({
   numPages: 20,
   updatedAt: 1,
 });
-const run = (rows: Progress[] = [], only?: Set<number>) =>
+const run = (rows: Progress[] = [], only?: Set<number>, linked: ListItem[] = []) =>
   upNext({
     self,
+    linked: linked.map((item) => ({ item, name: "Mine" })),
     series: [self, two, three],
     later: [g(9, "[C] Mori [English]"), old, fresh, two],
     picks: [{ item: pick, reason: "taste" }],
@@ -55,4 +56,12 @@ test("finished ones are passed over and half-read ones resume", () => {
 
 test("offline only downloaded galleries are offered", () => {
   expect(run([], new Set([5])).map((n) => n.item.id)).toEqual([5]);
+});
+
+test("your own collection decides over the detected series", () => {
+  const out = run([row(old, 20)], undefined, [old, fresh]);
+  expect(out.slice(0, 2).map((n) => [n.item.id, n.reason])).toEqual([
+    [5, "Next in Mine"],
+    [2, "Next part"],
+  ]);
 });

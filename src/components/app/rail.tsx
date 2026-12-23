@@ -4,6 +4,7 @@ import {
   BookmarkSimpleIcon,
   BookmarksIcon,
   BooksIcon,
+  StackIcon,
   RssIcon,
   ClockIcon,
   HeartIcon,
@@ -72,6 +73,7 @@ export function Rail() {
     { to: "/history", label: "History", icon: ClockCounterClockwiseIcon, count: 0 },
     { to: "/saved", label: "Saved pages", icon: BookmarksIcon, count: 0 },
     { to: "/shelves", label: "Shelves", icon: BooksIcon, count: 0 },
+    { to: "/collections", label: "Collections", icon: StackIcon, count: 0 },
   ] as const;
 
   const group = (

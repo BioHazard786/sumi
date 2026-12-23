@@ -81,54 +81,71 @@ export function Versions({
   );
 }
 
+/** One gallery as a line in a reading list: what it is, its title, and how far you got. */
+export function GalleryRow({
+  item: i,
+  label,
+  current,
+}: {
+  item: ListItem;
+  label: string;
+  /** The gallery whose page this is on. */
+  current?: boolean;
+}) {
+  const { titleLang, coverBlur } = usePrefs();
+  const rows = useWorkProgress()(i);
+  const p = rows.find((r) => r.id === i.id) ?? rows[0];
+  return (
+    <Link
+      to="/g/$id"
+      params={{ id: i.id }}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        "group flex items-center gap-3 border-2 border-foreground p-2 hover:bg-muted",
+        current && "bg-muted ring-2 ring-primary",
+      )}
+    >
+      <span className="h-16 w-12 shrink-0 overflow-hidden border border-foreground">
+        <img
+          src={thumbUrl(i.thumbnail)}
+          alt=""
+          loading="lazy"
+          className={cn("size-full object-cover", blurClass(coverBlur))}
+        />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <Badge variant="outline">{label}</Badge>
+        <span className="line-clamp-2 font-display text-lg leading-none">
+          {itemTitle(i, titleLang)}
+        </span>
+      </span>
+      {rows.some(isFinished) ? (
+        <Stamp className="shrink-0 text-sm" />
+      ) : (
+        <span className="shrink-0 font-meta text-xs text-muted-foreground">
+          {p ? `p.${p.page} / ${p.numPages}` : `${i.num_pages}p`}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 /** Every part found, in reading order, with how far you got in each. */
 export function Series({ self, items }: { self: number; items: readonly ListItem[] }) {
-  const { titleLang, coverBlur } = usePrefs();
-  const progressOf = useWorkProgress();
   if (!items.length) return null;
   return (
     <section>
       <h2 className="mb-4 font-display text-4xl leading-none">Series</h2>
       <ol className="flex flex-col gap-2">
-        {items.map((i) => {
-          const rows = progressOf(i);
-          const p = rows.find((r) => r.id === i.id) ?? rows[0];
-          return (
-            <li key={i.id}>
-              <Link
-                to="/g/$id"
-                params={{ id: i.id }}
-                aria-current={i.id === self ? "page" : undefined}
-                className={cn(
-                  "group flex items-center gap-3 border-2 border-foreground p-2 hover:bg-muted",
-                  i.id === self && "bg-muted ring-2 ring-primary",
-                )}
-              >
-                <span className="h-16 w-12 shrink-0 overflow-hidden border border-foreground">
-                  <img
-                    src={thumbUrl(i.thumbnail)}
-                    alt=""
-                    loading="lazy"
-                    className={cn("size-full object-cover", blurClass(coverBlur))}
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <Badge variant="outline">{titleInfo(i).part?.label ?? "Part 1"}</Badge>
-                  <span className="line-clamp-2 font-display text-lg leading-none">
-                    {itemTitle(i, titleLang)}
-                  </span>
-                </span>
-                {rows.some(isFinished) ? (
-                  <Stamp className="shrink-0 text-sm" />
-                ) : (
-                  <span className="shrink-0 font-meta text-xs text-muted-foreground">
-                    {p ? `p.${p.page} / ${p.numPages}` : `${i.num_pages}p`}
-                  </span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
+        {items.map((i) => (
+          <li key={i.id}>
+            <GalleryRow
+              item={i}
+              label={titleInfo(i).part?.label ?? "Part 1"}
+              current={i.id === self}
+            />
+          </li>
+        ))}
       </ol>
     </section>
   );

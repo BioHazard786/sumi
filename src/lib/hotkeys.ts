@@ -14,6 +14,7 @@ export const HOTKEY_HELP = [
       ["G N", "Go to new from follows"],
       ["G S", "Go to saved pages"],
       ["G B", "Go to shelves"],
+      ["G C", "Go to collections"],
       ["Shift+H", "Blur all covers on / off"],
       ["Shift+Esc", "Panic: leave Sumi at once"],
     ],

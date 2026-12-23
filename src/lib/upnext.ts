@@ -7,11 +7,12 @@ import { nextPart, sameWork } from "./works";
 export type Next = { item: ListItem; reason: string; page: number };
 
 /**
- * After the last page: the next part you haven't read, then what has waited longest in read later,
+ * After the last page: what a collection of yours puts next, or else the next part you haven't read, then what has waited longest in read later,
  * then picks by taste. At most four, never this work again and nothing already finished.
  */
 export function upNext({
   self,
+  linked,
   series,
   later,
   picks,
@@ -19,6 +20,8 @@ export function upNext({
   only,
 }: {
   self: ListItem;
+  /** What follows in your own collections, with the collection's name. */
+  linked: readonly { item: ListItem; name: string }[];
   series: readonly ListItem[];
   /** Read later, oldest first. */
   later: readonly ListItem[];
@@ -29,10 +32,12 @@ export function upNext({
 }): Next[] {
   const ok = (i: ListItem) =>
     !sameWork(i, self) && !progressOf(i).some(isFinished) && (!only || only.has(i.id));
+  const link = linked.find((l) => ok(l.item));
   const part = nextPart(self, series.filter(ok));
   const [first, ...rest] = later.filter(ok).map((item) => ({ item, reason: "From read later" }));
   const out: Next[] = [];
   for (const c of [
+    ...(link ? [{ item: link.item, reason: `Next in ${link.name}` }] : []),
     ...(part ? [{ item: part, reason: "Next part" }] : []),
     ...(first ? [first] : []),
     ...picks.filter((p) => ok(p.item)),

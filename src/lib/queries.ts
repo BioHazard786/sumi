@@ -40,22 +40,24 @@ export const tagSuggestQuery = (text: string, type?: TagType) =>
     retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),
   });
 
+async function fetchGallery(id: number) {
+  const later = await db.later.get(id);
+  // A downloaded gallery is complete: skip the network entirely.
+  if (later?.gallery && later.offline) return later.gallery;
+  try {
+    const g = await galleryFn({ data: { id, key: await getApiKey() } });
+    db.tags.bulkPut(g.tags).catch(() => {}); // names for library search; losing them is harmless
+    return g;
+  } catch (e) {
+    if (later?.gallery) return later.gallery;
+    throw e;
+  }
+}
+
 export const galleryQuery = (id: number) =>
   queryOptions({
     queryKey: ["gallery", id],
-    queryFn: async () => {
-      const saved = (await db.later.get(id))?.gallery;
-      // A downloaded gallery is complete: skip the network entirely.
-      if (saved && (await db.later.get(id))?.offline) return saved;
-      try {
-        const g = await galleryFn({ data: { id, key: await getApiKey() } });
-        db.tags.bulkPut(g.tags).catch(() => {}); // names for library search; losing them is harmless
-        return g;
-      } catch (e) {
-        if (saved) return saved;
-        throw e;
-      }
-    },
+    queryFn: () => fetchGallery(id),
     staleTime: 30 * 60_000,
   });
 
@@ -147,4 +149,19 @@ export const uploadsQuery = (tagId: number) =>
       ),
     staleTime: 30 * 60_000,
     retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),
+  });
+
+/**
+ * One gallery of a shared collection. Up to a hundred load at once, so these queue, and wait as
+ * long as nhentai asks when it says to slow down.
+ */
+export const sharedGalleryQuery = (id: number) =>
+  queryOptions({
+    ...galleryQuery(id),
+    queryFn: () => limited(() => fetchGallery(id)),
+    retry: (n, e) => n < 4 && !/answered 404/.test(e.message),
+    retryDelay: (n, e) => {
+      const wait = /retry in (\d+)s/.exec(e.message);
+      return wait ? Math.min(60, Number(wait[1]) + 1) * 1000 : 1000 * 2 ** n;
+    },
   });

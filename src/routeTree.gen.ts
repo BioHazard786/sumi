@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CollectionsRouteImport } from './routes/collections'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LaterRouteImport } from './routes/later'
@@ -18,6 +19,7 @@ import { Route as NewRouteImport } from './routes/new'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SharedRouteImport } from './routes/shared'
 import { Route as ShelvesRouteImport } from './routes/shelves'
 import { Route as GIdRouteImport } from './routes/g.$id'
 import { Route as GIdReadRouteImport } from './routes/g.$id_.read'
@@ -25,6 +27,11 @@ import { Route as GIdReadRouteImport } from './routes/g.$id_.read'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsRoute = CollectionsRouteImport.update({
+  id: '/collections',
+  path: '/collections',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -67,6 +74,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedRoute = SharedRouteImport.update({
+  id: '/shared',
+  path: '/shared',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShelvesRoute = ShelvesRouteImport.update({
   id: '/shelves',
   path: '/shelves',
@@ -85,6 +97,7 @@ const GIdReadRoute = GIdReadRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/collections': typeof CollectionsRoute
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
@@ -93,12 +106,14 @@ export interface FileRoutesByFullPath {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
   '/shelves': typeof ShelvesRoute
   '/g/$id': typeof GIdRoute
   '/g/$id/read': typeof GIdReadRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/collections': typeof CollectionsRoute
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
@@ -107,6 +122,7 @@ export interface FileRoutesByTo {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
   '/shelves': typeof ShelvesRoute
   '/g/$id': typeof GIdRoute
   '/g/$id/read': typeof GIdReadRoute
@@ -114,6 +130,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/collections': typeof CollectionsRoute
   '/favorites': typeof FavoritesRoute
   '/history': typeof HistoryRoute
   '/later': typeof LaterRoute
@@ -122,6 +139,7 @@ export interface FileRoutesById {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/shared': typeof SharedRoute
   '/shelves': typeof ShelvesRoute
   '/g/$id': typeof GIdRoute
   '/g/$id_/read': typeof GIdReadRoute
@@ -130,6 +148,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/collections'
     | '/favorites'
     | '/history'
     | '/later'
@@ -138,12 +157,14 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/settings'
+    | '/shared'
     | '/shelves'
     | '/g/$id'
     | '/g/$id/read'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/collections'
     | '/favorites'
     | '/history'
     | '/later'
@@ -152,12 +173,14 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/settings'
+    | '/shared'
     | '/shelves'
     | '/g/$id'
     | '/g/$id/read'
   id:
     | '__root__'
     | '/'
+    | '/collections'
     | '/favorites'
     | '/history'
     | '/later'
@@ -166,6 +189,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/settings'
+    | '/shared'
     | '/shelves'
     | '/g/$id'
     | '/g/$id_/read'
@@ -173,6 +197,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CollectionsRoute: typeof CollectionsRoute
   FavoritesRoute: typeof FavoritesRoute
   HistoryRoute: typeof HistoryRoute
   LaterRoute: typeof LaterRoute
@@ -181,6 +206,7 @@ export interface RootRouteChildren {
   SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
+  SharedRoute: typeof SharedRoute
   ShelvesRoute: typeof ShelvesRoute
   GIdRoute: typeof GIdRoute
   GIdReadRoute: typeof GIdReadRoute
@@ -193,6 +219,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections': {
+      id: '/collections'
+      path: '/collections'
+      fullPath: '/collections'
+      preLoaderRoute: typeof CollectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/favorites': {
@@ -251,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared': {
+      id: '/shared'
+      path: '/shared'
+      fullPath: '/shared'
+      preLoaderRoute: typeof SharedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shelves': {
       id: '/shelves'
       path: '/shelves'
@@ -277,6 +317,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CollectionsRoute: CollectionsRoute,
   FavoritesRoute: FavoritesRoute,
   HistoryRoute: HistoryRoute,
   LaterRoute: LaterRoute,
@@ -285,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
+  SharedRoute: SharedRoute,
   ShelvesRoute: ShelvesRoute,
   GIdRoute: GIdRoute,
   GIdReadRoute: GIdReadRoute,

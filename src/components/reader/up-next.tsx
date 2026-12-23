@@ -4,11 +4,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpenIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { FavButton, LaterButton } from "@/components/app/action-buttons";
+import { useCollections } from "@/components/app/collections";
 import { useWorkProgress } from "@/components/app/gallery-grid";
 import { Rating } from "@/components/app/gallery-marks";
 import type { useRelatives } from "@/components/app/versions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { following } from "@/lib/collections";
 import { db } from "@/lib/db";
 import { rank } from "@/lib/foryou";
 import { imgUrl, thumbUrl } from "@/lib/img";
@@ -34,7 +36,8 @@ export function useUpNext(g: Gallery, kin: ReturnType<typeof useRelatives>, near
   const progressOf = useWorkProgress();
   const related = useQuery({ ...relatedQuery(g.id), retry: 1, enabled: near && online });
   const later = useLiveQuery(() => db.later.orderBy("addedAt").toArray(), []);
-  const ready = near && !!later && (!online || (t.ready && !related.isPending));
+  const collections = useCollections();
+  const ready = near && !!later && !!collections && (!online || (t.ready && !related.isPending));
 
   const list = useMemo(() => {
     if (!ready) return [];
@@ -50,13 +53,16 @@ export function useUpNext(g: Gallery, kin: ReturnType<typeof useRelatives>, near
     );
     return upNext({
       self: toListItem(g),
+      linked: collections!.flatMap((c) =>
+        following(c, g.id).map((item) => ({ item, name: c.name })),
+      ),
       series: kin.series,
       later: later!.map((l) => l.item),
       picks,
       progressOf,
       only: online ? undefined : new Set(later!.filter((l) => l.offline).map((l) => l.id)),
     });
-  }, [ready, related.data, kin, t, preferLang, g, later, progressOf, online]);
+  }, [ready, related.data, kin, t, preferLang, g, later, collections, progressOf, online]);
 
   const client = useQueryClient();
   const first = list[0]?.item.id;

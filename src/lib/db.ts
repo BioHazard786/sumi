@@ -47,6 +47,12 @@ export type Mark = {
 /** "Not interested" on a recommendation. */
 export type Dismissed = { id: number; item: ListItem; addedAt: number };
 
+/** What a gallery is to the others in a collection. */
+export type Role = "main" | "prequel" | "sequel" | "side" | "alternate";
+export type Entry = { item: ListItem; role: Role };
+/** Galleries linked by hand; the entries are in reading order. */
+export type Collection = { id: string; name: string; entries: Entry[]; updatedAt: number };
+
 class SumiDB extends Dexie {
   favorites!: EntityTable<Fav, "id">;
   later!: EntityTable<Later, "id">;
@@ -57,6 +63,7 @@ class SumiDB extends Dexie {
   bookmarks!: Table<Bookmark, [number, number]>;
   marks!: EntityTable<Mark, "id">;
   dismissed!: EntityTable<Dismissed, "id">;
+  collections!: EntityTable<Collection, "id">;
   /** Names for the tag ids that list items carry. A cache, so it isn't in backups. */
   tags!: EntityTable<Tag, "id">;
 
@@ -74,6 +81,7 @@ class SumiDB extends Dexie {
       marks: "id, rating, *shelves, updatedAt",
     });
     this.version(3).stores({ dismissed: "id, addedAt", tags: "id" });
+    this.version(4).stores({ collections: "id, updatedAt" });
   }
 }
 
@@ -98,6 +106,7 @@ const TABLES = [
   "bookmarks",
   "marks",
   "dismissed",
+  "collections",
 ] as const;
 
 /** Backup as JSON. Downloaded page images live in Cache Storage and are not part of it. */
