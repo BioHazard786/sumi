@@ -19,7 +19,7 @@ import {
   GearSixIcon,
 } from "@phosphor-icons/react";
 import { randomId, searchQuery } from "@/lib/queries";
-import { itemTitle, TITLE_LANGS } from "@/lib/nh-schema";
+import { itemTitle, TITLE_LANGS, TITLE_LANG_LABELS } from "@/lib/nh-schema";
 import { panic, setPref, usePrefs } from "@/lib/settings";
 import { thumbUrl } from "@/lib/img";
 import {
@@ -118,7 +118,7 @@ export function CommandMenu() {
     run: () => setPref("mode", m),
   }));
   const langs: Cmd[] = TITLE_LANGS.map((l) => ({
-    label: `Titles: ${l}`,
+    label: `Titles: ${TITLE_LANG_LABELS[l]}`,
     icon: TranslateIcon,
     checked: prefs.titleLang === l,
     run: () => setPref("titleLang", l),

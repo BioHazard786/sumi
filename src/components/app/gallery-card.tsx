@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { DownloadSimpleIcon, HeartIcon, StarIcon, XIcon } from "@phosphor-icons/react";
 import { thumbUrl } from "@/lib/img";
-import { itemLanguage, itemTitle, type ListItem } from "@/lib/nh-schema";
+import { byline, itemLanguage, itemPart, itemTitle, type ListItem } from "@/lib/nh-schema";
 import { blurClass, usePrefs } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,8 @@ export function GalleryCard({
   const offline = useIsOffline(item.id);
   const done = progress !== undefined && progress >= 1;
   const lang = itemLanguage(item);
+  const by = byline(item);
+  const part = itemPart(item, title);
 
   return (
     <Card variant="panel" size="sm" className="group relative w-full gap-0 py-0">
@@ -112,6 +114,12 @@ export function GalleryCard({
         >
           {title}
         </Link>
+        {(by || part) && (
+          <p className="flex items-center gap-1.5 font-meta text-xs text-muted-foreground">
+            {part && <Badge variant="outline">{part}</Badge>}
+            <span className="truncate">{by}</span>
+          </p>
+        )}
         <div className="mt-auto flex items-center gap-2 font-meta text-xs text-muted-foreground">
           <span>{item.num_pages}p</span>
           {item.num_favorites > 0 && (

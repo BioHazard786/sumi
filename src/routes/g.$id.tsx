@@ -9,7 +9,16 @@ import { imgUrl, thumbUrl } from "@/lib/img";
 import { toggleFav, toggleLater } from "@/lib/lists";
 import { blocked, useBlacklist } from "@/lib/filter";
 import { cn } from "@/lib/utils";
-import { galleryTitle, itemLanguage, TAG_TYPES, toListItem, type Gallery } from "@/lib/nh-schema";
+import {
+  byline,
+  galleryTitle,
+  itemLanguage,
+  itemPart,
+  TAG_TYPES,
+  titleInfo,
+  toListItem,
+  type Gallery,
+} from "@/lib/nh-schema";
 import { galleryQuery, relatedQuery } from "@/lib/queries";
 import { blurClass, usePrefs } from "@/lib/settings";
 import {
@@ -59,6 +68,9 @@ function Detail({ g }: { g: Gallery }) {
   const bl = useBlacklist();
   const item = toListItem(g);
   const title = galleryTitle(g, titleLang);
+  const by = byline(item);
+  const part = itemPart(item, title);
+  const info = titleInfo(item);
   const progress = useLiveQuery(() => db.progress.get(g.id), [g.id]);
   const related = useQuery(relatedQuery(g.id));
   const offline = useIsOffline(g.id);
@@ -105,13 +117,19 @@ function Detail({ g }: { g: Gallery }) {
         />
         <div className="flex min-w-0 flex-col gap-4">
           <h1 className="font-display text-5xl leading-[0.95] md:text-6xl">{title}</h1>
-          {g.title.japanese && g.title.japanese !== title && (
-            <p className="font-meta text-sm text-muted-foreground">{g.title.japanese}</p>
+          {(by || part) && (
+            <p className="font-meta text-sm">{[part, by].filter(Boolean).join(" · ")}</p>
           )}
+          <div className="flex flex-col gap-1 font-meta text-xs text-muted-foreground">
+            {[...new Set([g.title.english, g.title.japanese])].map(
+              (t) => t && t !== title && <p key={t}>{t}</p>,
+            )}
+          </div>
           <p className="font-meta text-xs text-muted-foreground">
             #{g.id} · {itemLanguage(item)?.name ?? "Unknown language"} · {g.num_pages} pages ·{" "}
             {g.num_favorites.toLocaleString()} favorites ·{" "}
             {g.upload_date ? new Date(g.upload_date * 1000).toLocaleDateString() : ""}
+            {info.event && ` · ${info.event}`}
           </p>
 
           <div className="flex flex-wrap items-center gap-3">

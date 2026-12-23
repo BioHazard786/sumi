@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseTitle, partLabel } from "./title";
 
 // Shapes from the official spec, https://nhentai.net/api/v2/openapi.json (only the fields Sumi uses).
 // This is the trust boundary: drift fails loudly here.
@@ -85,19 +86,34 @@ export const itemLanguage = (i: ListItem) => i.tag_ids.map((t) => LANGUAGES[t]).
 
 export const TITLE_LANGS = ["english", "japanese", "pretty"] as const;
 export type TitleLang = (typeof TITLE_LANGS)[number];
+export const TITLE_LANG_LABELS: Record<TitleLang, string> = {
+  english: "English",
+  pretty: "Romaji",
+  japanese: "Japanese",
+};
 
-const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+/** The long title taken apart; the romanised one, since every upload has it. */
+export const titleInfo = (i: ListItem) =>
+  parseTitle(i.english_title || i.japanese_title || `#${i.id}`);
 
-/** List items only carry the long titles; detail pages have a short "pretty" one. */
+/** The readable title: translated when there is one, or the original ("pretty" is the romaji). */
 export function itemTitle(i: ListItem, lang: TitleLang = "english") {
-  const t = lang === "japanese" ? (i.japanese_title ?? i.english_title) : i.english_title;
-  return clean(t ?? i.japanese_title ?? `#${i.id}`);
+  if (lang === "japanese" && i.japanese_title) return parseTitle(i.japanese_title).orig;
+  const t = titleInfo(i);
+  return lang === "english" ? (t.translated ?? t.orig) : t.orig;
 }
 
-export function galleryTitle(g: Gallery, lang: TitleLang = "pretty") {
-  const t = g.title[lang] ?? g.title.pretty ?? g.title.english ?? g.title.japanese;
-  return clean(t ?? `#${g.id}`);
+export const galleryTitle = (g: Gallery, lang: TitleLang = "english") =>
+  itemTitle(toListItem(g), lang);
+
+/** Circle and artist, for the line under a title. */
+export function byline(i: ListItem) {
+  const t = titleInfo(i);
+  return [t.circle, t.artist].filter(Boolean).join(" · ");
 }
+
+/** "Part 1" when the shown title doesn't say so itself, as with (Zenpen). */
+export const itemPart = (i: ListItem, shown: string) => partLabel(titleInfo(i), shown);
 
 /** The snapshot stored in Dexie so lists render offline. */
 export function toListItem(g: Gallery): ListItem {

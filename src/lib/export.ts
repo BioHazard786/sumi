@@ -1,14 +1,17 @@
 import { offlineUrl } from "./img";
 import { runJob } from "./jobs";
 import { canSync } from "./lists";
-import { galleryTitle, type Gallery } from "./nh-schema";
+import type { Gallery } from "./nh-schema";
 import { jpegInfo, pdfStream, type PdfImage } from "./pdf";
 import { saveStream } from "./save";
 import { getApiKey } from "./settings";
 import { archiveFn } from "@/server/nh";
 
 const fileName = (g: Gallery, ext: string) =>
-  `${g.id} - ${galleryTitle(g, "english")}`.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 150) + ext;
+  // The full title: a file on disk has no page around it to say who made it.
+  `${g.id} - ${g.title.english ?? g.title.pretty ?? g.title.japanese ?? ""}`
+    .replace(/[\\/:*?"<>|]+/g, "_")
+    .slice(0, 150) + ext;
 
 /** A page as a JPEG the PDF embeds untouched; PNG, WebP and GIF are re-encoded once, on white. */
 async function asJpeg(blob: Blob): Promise<PdfImage> {

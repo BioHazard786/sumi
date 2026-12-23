@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useRef } from "react";
 import { exportAll, importAll } from "@/lib/db";
 import { configQuery } from "@/lib/queries";
-import { TITLE_LANGS } from "@/lib/nh-schema";
+import { TITLE_LANGS, TITLE_LANG_LABELS } from "@/lib/nh-schema";
 import { setPref, usePrefs } from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,11 +77,11 @@ function Settings() {
         />
       </Row>
 
-      <Row label="Titles">
+      <Row label="Titles" hint="English shows the translated title, or romaji when there is none.">
         <Choice
           k="titleLang"
           value={prefs.titleLang}
-          options={TITLE_LANGS.map((l) => [l, l] as const)}
+          options={TITLE_LANGS.map((l) => [l, TITLE_LANG_LABELS[l]] as const)}
         />
       </Row>
       <Row label="Reader mode">
