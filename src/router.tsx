@@ -11,7 +11,9 @@ export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
     context,
-    scrollRestoration: true,
+    // Not in the reader: `?p` holds its place, and restoring would carry one gallery's scroll
+    // position into the next.
+    scrollRestoration: ({ location }) => !location.pathname.endsWith("/read"),
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
   });

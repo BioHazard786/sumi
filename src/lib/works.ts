@@ -102,8 +102,14 @@ export function relatives(self: ListItem, uploads: readonly ListItem[], lang: La
   };
 }
 
-/** The part that follows this one; after a "1-3" bundle that is 4. */
+/**
+ * What follows this one: the nearest later part, and the smallest book that holds it. After a
+ * "1-3" bundle that is 4; after part 1 it is part 2, or that bundle when 2 isn't out on its own.
+ */
 export function nextPart(self: ListItem, series: readonly ListItem[]) {
   const end = span(titleInfo(self)).to;
-  return series.find((i) => span(titleInfo(i)).from > end);
+  const starts = (i: ListItem) => Math.max(span(titleInfo(i)).from, end + 1);
+  return series
+    .filter((i) => span(titleInfo(i)).to > end)
+    .sort((a, b) => starts(a) - starts(b) || span(titleInfo(a)).to - span(titleInfo(b)).to)[0];
 }

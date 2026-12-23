@@ -17,20 +17,21 @@ const STATUSES = ["unread", "reading", "finished"] as const;
 const PAGE = 60;
 
 export const Route = createFileRoute("/library")({
+  // No defaults: filling them into the URL while the page hydrates makes React start over.
   validateSearch: z.object({
-    q: z.string().catch("").default(""),
+    q: z.string().optional().catch(undefined),
     in: z.enum(SOURCES).optional().catch(undefined),
     status: z.enum(STATUSES).optional().catch(undefined),
-    sort: z.enum(ORDERS).catch("recent").default("recent"),
+    sort: z.enum(ORDERS).optional().catch(undefined),
   }),
   component: Library,
 });
 
 const SOURCE_LABELS = {
   favorites: "Favorites",
-  later: "Read later",
+  later: "Later",
   history: "History",
-  shelves: "Shelves & rated",
+  shelves: "Shelves",
 };
 const STATUS_LABELS = { unread: "Unread", reading: "Reading", finished: "Finished" };
 const ORDER_LABELS = {
@@ -43,6 +44,7 @@ const ORDER_LABELS = {
 /** Everything you've kept or read, searched as you type and entirely on this device. */
 function Library() {
   const s = Route.useSearch();
+  const sort = s.sort ?? "recent";
   const navigate = Route.useNavigate();
   const [shown, setShown] = useState(PAGE);
   const set = (patch: Partial<typeof s>) => {
@@ -51,7 +53,7 @@ function Library() {
   };
 
   // The box owns its text: the URL follows, and arrives too late to type into.
-  const [text, setText] = useState(s.q);
+  const [text, setText] = useState(s.q ?? "");
   const q = useDeferredValue(text);
 
   const all = useLiveQuery(async () => {
@@ -87,9 +89,9 @@ function Library() {
       (all ?? []).filter(
         (e) => (!s.in || e.in.has(s.in)) && (!s.status || e.status === s.status) && ok(e.item),
       ),
-      s.sort,
+      sort,
     );
-  }, [all, names, q, s.in, s.status, s.sort]);
+  }, [all, names, q, s.in, s.status, sort]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -112,7 +114,7 @@ function Library() {
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            set({ q: e.target.value });
+            set({ q: e.target.value || undefined });
           }}
           placeholder="Title, artist or tag; also a:name, -word, pages:>50"
           aria-label="Search your library"
@@ -142,10 +144,10 @@ function Library() {
           />
           <Pick
             label="Sort"
-            value={s.sort}
+            value={sort}
             options={ORDERS}
             labels={ORDER_LABELS}
-            onPick={(v) => set({ sort: v ?? "recent" })}
+            onPick={(v) => set({ sort: v })}
           />
         </div>
       </div>

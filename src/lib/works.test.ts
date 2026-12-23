@@ -71,4 +71,8 @@ test("after a bundle comes the first part it doesn't hold", () => {
   const self = g(1, "[C] Mori 1-3");
   const r = relatives(self, [g(2, "[C] Mori 2"), g(4, "[C] Mori 4")], "");
   expect(nextPart(self, r.series)?.id).toBe(4);
+  // The other way round: a bundle continues part 1, but part 2 itself is the better match.
+  const one = g(5, "[C] Mori");
+  expect(nextPart(one, [one, self, g(4, "[C] Mori 4")])?.id).toBe(1);
+  expect(nextPart(one, [one, self, g(2, "[C] Mori 2")])?.id).toBe(2);
 });
