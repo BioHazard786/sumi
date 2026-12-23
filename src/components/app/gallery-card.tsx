@@ -14,6 +14,8 @@ export type CardMarks = {
   /** Share of pages read, 0 to 1: a bar while reading, the 読了 stamp once finished. */
   progress?: number;
   rating?: number;
+  /** Every version sharing this card, for the language seals. */
+  versions?: readonly ListItem[];
   /** Blacklisted (blur mode): the cover stays blurred until hovered. */
   blurred?: boolean;
   /** Unseen on the follow feed. */
@@ -27,6 +29,7 @@ export function GalleryCard({
   item,
   progress,
   rating,
+  versions = [item],
   blurred,
   fresh,
   onRemove,
@@ -36,7 +39,8 @@ export function GalleryCard({
   const title = itemTitle(item, titleLang);
   const offline = useIsOffline(item.id);
   const done = progress !== undefined && progress >= 1;
-  const lang = itemLanguage(item);
+  // This card's own language first, then the others it also comes in.
+  const langs = [...new Set([item, ...versions].map(itemLanguage))].filter((l) => l !== undefined);
   const by = byline(item);
   const part = itemPart(item, title);
 
@@ -71,11 +75,11 @@ export function GalleryCard({
         )}
         {done && <Stamp className="absolute right-2 bottom-2 text-lg" />}
         <div className="absolute top-2 left-2 flex gap-1">
-          {lang && (
-            <Stamp label={lang.name} className="size-7 text-sm">
-              {lang.seal}
+          {langs.map((l) => (
+            <Stamp key={l.name} label={l.name} className="size-7 text-sm">
+              {l.seal}
             </Stamp>
-          )}
+          ))}
           {offline && (
             <Badge variant="comic">
               <DownloadSimpleIcon /> offline

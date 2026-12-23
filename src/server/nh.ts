@@ -97,13 +97,17 @@ export const tagsByIdsFn = createServerFn({ method: "POST" })
   .validator(z.object({ ids: z.array(id).min(1).max(100) }).parse)
   .handler(({ data }) => nhFetch(`/tags/ids?ids=${data.ids.join(",")}`, z.array(Tag)));
 
-/** One tag's galleries, newest first: the follow feed. */
+/** One tag's galleries, newest first: the follow feed, and an artist's uploads. */
 export const taggedFn = createServerFn({ method: "POST" })
-  .validator(z.object({ tagId: id, page, key }).parse)
+  .validator(
+    z.object({ tagId: id, page, perPage: z.number().int().min(1).max(100).default(25), key }).parse,
+  )
   .handler(({ data }) =>
-    nhFetch(`/galleries/tagged?tag_id=${data.tagId}&sort=date&page=${data.page}`, Paged, {
-      key: data.key,
-    }),
+    nhFetch(
+      `/galleries/tagged?tag_id=${data.tagId}&sort=date&page=${data.page}&per_page=${data.perPage}`,
+      Paged,
+      { key: data.key },
+    ),
   );
 
 /** The account's blacklisted tag ids. Needs an API key. */

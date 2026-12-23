@@ -28,11 +28,14 @@ export function ensureServers(fetchServers: () => Promise<Servers>) {
 }
 
 // Same path, same server: spreads load across the CDN while keeping browser cache hits stable.
-const pick = (list: string[], path: string) =>
-  list[[...path].reduce((h, c) => h + c.charCodeAt(0), 0) % list.length];
+const pick = (list: string[], path: string, attempt = 0) =>
+  list[([...path].reduce((h, c) => h + c.charCodeAt(0), 0) + attempt) % list.length];
 
 /** nhentai paths ("galleries/123/1.jpg") to CDN URLs: browsing loads straight from nhentai, no server hop. */
-export const imgUrl = (path: string) => `${pick(servers?.i ?? [""], path)}/${path}`;
+export const imgUrl = (path: string, attempt = 0) =>
+  `${pick(servers?.i ?? [""], path, attempt)}/${path}`;
+/** Every image server holds every page, so a failed one has this many places to come from. */
+export const imgServerCount = () => servers?.i.length ?? 1;
 export const thumbUrl = (path: string) => `${pick(servers?.t ?? [""], path)}/${path}`;
 
 /**

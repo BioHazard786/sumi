@@ -2,6 +2,7 @@ import { useIsOffline } from "@/components/app/action-buttons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef } from "react";
 import { Choice } from "@/components/app/choice";
+import { Versions } from "@/components/app/versions";
 import { useSakuga, useSakugaEvent } from "@/components/app/sakuga";
 import { db } from "@/lib/db";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -27,10 +28,17 @@ const ON_OFF: [boolean, string][] = [
 /** Every reader option in one place; the toolbar keeps only the ones changed mid-read. */
 export function SettingsPanel({
   prefs,
+  versions,
+  page,
+  total,
   open,
   onClose,
 }: {
   prefs: Prefs;
+  /** This gallery in other languages or uploads. */
+  versions: React.ComponentProps<typeof Versions>["items"];
+  page: number;
+  total: number;
   open: boolean;
   onClose: () => void;
 }) {
@@ -42,6 +50,7 @@ export function SettingsPanel({
           <SheetTitle className="font-display text-3xl">Reader</SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-5 px-4 pb-6">
+          <Versions items={versions} reading={{ page, total }} />
           <Field label="Mode">
             <Choice
               k="mode"

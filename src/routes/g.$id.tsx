@@ -29,6 +29,7 @@ import {
 } from "@/components/app/action-buttons";
 import { saveOffline } from "@/lib/offline";
 import { GalleryList } from "@/components/app/gallery-grid";
+import { Series, useRelatives, Versions } from "@/components/app/versions";
 import { JobProgress, Rating, ShelvesMenu, TagBadge } from "@/components/app/gallery-marks";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -74,6 +75,7 @@ function Detail({ g }: { g: Gallery }) {
   const progress = useLiveQuery(() => db.progress.get(g.id), [g.id]);
   const related = useQuery(relatedQuery(g.id));
   const offline = useIsOffline(g.id);
+  const kin = useRelatives(g);
   const resume = progress && progress.page > 1 && progress.page < g.num_pages ? progress.page : 1;
 
   useHotkey("F", () => toggleFav(item, title));
@@ -146,6 +148,7 @@ function Detail({ g }: { g: Gallery }) {
             <ShelvesMenu item={item} />
             <DownloadMenu g={g} item={item} title={title} />
           </div>
+          <Versions items={kin.versions} />
           <Rating item={item} />
           <JobProgress jobKey={`offline:${g.id}`} label="Saving for offline" />
           <JobProgress jobKey={`pdf:${g.id}`} label="Building PDF" />
@@ -164,6 +167,8 @@ function Detail({ g }: { g: Gallery }) {
           </dl>
         </div>
       </div>
+
+      <Series self={g.id} items={kin.series} />
 
       <section>
         <h2 className="mb-4 font-display text-4xl leading-none">Pages</h2>
@@ -197,6 +202,13 @@ function Detail({ g }: { g: Gallery }) {
           ))}
         </ul>
       </section>
+
+      {kin.maker && kin.more.length > 0 && (
+        <section>
+          <h2 className="mb-4 font-display text-4xl leading-none">More by {kin.maker.name}</h2>
+          <GalleryList items={kin.more.slice(0, 10)} />
+        </section>
+      )}
 
       {related.data && related.data.length > 0 && (
         <section>

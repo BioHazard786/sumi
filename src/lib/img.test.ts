@@ -25,3 +25,10 @@ test("the browser and the proxy pick the same server for a path", () => {
   expect(upstreamUrl(s, kind, rest.join("/"))).toBe(imgUrl("galleries/9/1.jpg"));
   expect(thumbUrl("galleries/9/1t.jpg")).toBe("https://t1.x/galleries/9/1t.jpg");
 });
+
+test("a retry moves on to the next server and comes back around", () => {
+  setServers(s);
+  const at = (n: number) => imgUrl("galleries/9/1.jpg", n);
+  expect(at(1)).not.toBe(at(0));
+  expect(at(2)).toBe(at(0));
+});

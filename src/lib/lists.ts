@@ -1,5 +1,5 @@
 import { toast } from "@/components/ui/toast";
-import { db, mergeFavs, type Fav } from "./db";
+import { db, isFinished, mergeFavs, type Fav } from "./db";
 import { accountFavorites } from "./queries";
 import { getApiKey } from "./settings";
 import type { ListItem, Page, Tag } from "./nh-schema";
@@ -61,12 +61,22 @@ export async function importAccountFavorites(onPage?: (p: number, of: number) =>
 /** Incognito skips it, so nothing read then shows in history or resume. */
 export async function saveProgress(item: ListItem, page: number) {
   if ((await db.settings.get("incognito"))?.value) return;
-  await db.progress.put({
-    id: item.id,
-    item,
-    page,
-    numPages: item.num_pages,
-    updatedAt: Date.now(),
+  const now = Date.now();
+  await db.transaction("rw", db.progress, async () => {
+    const cur = await db.progress.get(item.id);
+    const finishedAt = isFinished(cur)
+      ? (cur!.finishedAt ?? cur!.updatedAt)
+      : page >= item.num_pages
+        ? now
+        : undefined;
+    await db.progress.put({
+      id: item.id,
+      item,
+      page,
+      numPages: item.num_pages,
+      updatedAt: now,
+      ...(finishedAt !== undefined && { finishedAt }),
+    });
   });
 }
 

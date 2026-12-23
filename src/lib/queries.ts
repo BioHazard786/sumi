@@ -107,3 +107,20 @@ export const taggedQuery = (tagId: number) =>
     staleTime: 15 * 60_000,
     retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),
   });
+
+/**
+ * An artist's (or group's) newest uploads, where a gallery's translations and sequels are found.
+ * shortcut: one page of 100, the API's most; page further if prolific artists miss old parts.
+ */
+export const uploadsQuery = (tagId: number) =>
+  queryOptions({
+    queryKey: ["uploads", tagId],
+    queryFn: () =>
+      limited(
+        async () =>
+          (await taggedFn({ data: { tagId, page: 1, perPage: 100, key: await getApiKey() } }))
+            .result,
+      ),
+    staleTime: 30 * 60_000,
+    retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),
+  });

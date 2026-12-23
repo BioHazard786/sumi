@@ -4,7 +4,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { searchQuery } from "@/lib/queries";
 import type { ListItem } from "@/lib/nh-schema";
-import { db } from "@/lib/db";
+import { usePrefs } from "@/lib/settings";
+import { groupWorks, workIndex } from "@/lib/works";
+import { db, isFinished } from "@/lib/db";
 import { blocked, useBlacklist } from "@/lib/filter";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,9 +48,17 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
+/** Every history row about a work, whichever version was read. */
+export function useWorkProgress() {
+  // shortcut: reads the whole history per list; index rows by work if it grows past ~10k.
+  const rows = useLiveQuery(() => db.progress.toArray(), []);
+  return useMemo(() => workIndex(rows ?? []), [rows]);
+}
+
 /**
  * A plain list of already-loaded items. Read progress and ratings are looked up once per list.
- * `own` lists (favorites, later, history, shelves) ignore the blacklist: you put those there.
+ * `own` lists (favorites, later, history, shelves) ignore the blacklist and keep every version
+ * apart: you put those there. Elsewhere the versions of one work share a card.
  */
 export function GalleryList({
   items,
@@ -67,34 +77,40 @@ export function GalleryList({
   removeLabel?: string;
 }) {
   const bl = useBlacklist();
+  const { preferLang } = usePrefs();
+  const progressOf = useWorkProgress();
   const ids = items.map((i) => i.id);
   const key = ids.join();
   const marks = useLiveQuery(
     async () => {
-      const [p, m] = await Promise.all([db.progress.bulkGet(ids), db.marks.bulkGet(ids)]);
-      return new Map(ids.map((id, n) => [id, { p: p[n], m: m[n] }]));
+      const m = await db.marks.bulkGet(ids);
+      return new Map(ids.map((id, n) => [id, m[n]]));
     },
     // `key` stands in for `ids`, which is a new array every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key],
   );
-  const shown = items.filter((i) => {
-    if (!own && bl.mode === "hide" && blocked(i, bl.ids)) return false;
-    const p = marks?.get(i.id)?.p;
-    return !(hideRead && p && p.page >= p.numPages);
-  });
+  const allowed = own || bl.mode !== "hide" ? items : items.filter((i) => !blocked(i, bl.ids));
+  const works = own
+    ? allowed.map((item) => ({ item, versions: [item] }))
+    : groupWorks(allowed, preferLang);
   return (
     <ul className={gridClass}>
-      {shown.map((i) => {
-        const { p, m } = marks?.get(i.id) ?? {};
+      {works.map(({ item: i, versions }) => {
+        const rows = progressOf(i);
+        const done = rows.some(isFinished);
+        if (hideRead && done) return null;
+        const p = rows.find((r) => r.id === i.id);
+        const rating = versions.map((v) => marks?.get(v.id)?.rating).find(Boolean);
         return (
           <li key={i.id} className="flex">
             <GalleryCard
               item={i}
-              progress={p && p.page / p.numPages}
-              rating={m?.rating}
+              versions={versions}
+              progress={done ? 1 : p && p.page / p.numPages}
+              rating={rating}
               blurred={!own && bl.mode === "blur" && blocked(i, bl.ids)}
-              fresh={fresh?.has(i.id)}
+              fresh={versions.some((v) => fresh?.has(v.id))}
               onRemove={onRemove && (() => onRemove(i.id))}
               removeLabel={removeLabel}
             />

@@ -84,6 +84,21 @@ function Settings() {
           options={TITLE_LANGS.map((l) => [l, TITLE_LANG_LABELS[l]] as const)}
         />
       </Row>
+      <Row
+        label="Preferred language"
+        hint="Which version to show when a gallery exists in several, and what For you looks for."
+      >
+        <Choice
+          k="preferLang"
+          value={prefs.preferLang}
+          options={[
+            ["english", "English"],
+            ["japanese", "Japanese"],
+            ["chinese", "Chinese"],
+            ["", "Any"],
+          ]}
+        />
+      </Row>
       <Row label="Reader mode">
         <Choice
           k="mode"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { slideOf, spreads } from "./spread";
+import { rowInView, slideOf, spreads } from "./spread";
 import type { Page } from "./nh-schema";
 
 const pg = (number: number, w = 100, h = 150): Page => ({
@@ -43,4 +43,13 @@ test("slideOf finds the slide holding a page", () => {
   );
   expect(slideOf(s, 3)).toBe(1);
   expect(slideOf(s, 99)).toBe(0);
+});
+
+test("a last page shorter than the screen still counts as reached", () => {
+  // A phone: 800 tall, four pages of 550.
+  const rows = [0, 1, 2, 3].map((index) => ({ index, end: (index + 1) * 550 }));
+  expect(rowInView(rows, 0, 800, 2200)).toBe(0);
+  expect(rowInView(rows, 1000, 800, 2200)).toBe(2);
+  expect(rowInView(rows, 1400, 800, 2200)).toBe(3);
+  expect(rowInView([], 0, 800, 0)).toBe(0);
 });

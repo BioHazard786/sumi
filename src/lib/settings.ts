@@ -5,6 +5,8 @@ import type { Sort, Tag, TitleLang } from "./nh-schema";
 export const DEFAULTS = {
   apiKey: "",
   titleLang: "english" as TitleLang,
+  /** Leads a work that exists in several languages, and narrows For you. "" is no preference. */
+  preferLang: "english" as "" | "english" | "japanese" | "chinese",
   mode: "vertical" as "vertical" | "single" | "double",
   dir: "ltr" as "ltr" | "rtl",
   fit: "width" as "width" | "height" | "original",

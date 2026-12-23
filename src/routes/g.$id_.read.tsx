@@ -13,11 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Stamp } from "@/components/app/sfx";
 import { pop } from "@/components/app/sfx";
-import { db } from "@/lib/db";
+import { db, isFinished } from "@/lib/db";
 import { toggleBookmark, toggleFav, saveProgress } from "@/lib/lists";
 import { galleryTitle, toListItem, type Gallery } from "@/lib/nh-schema";
 import { galleryQuery } from "@/lib/queries";
 import { setPref, usePrefsState } from "@/lib/settings";
+import { useRelatives } from "@/components/app/versions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/g/$id_/read")({
@@ -60,7 +61,8 @@ function ReaderPage() {
     );
   return (
     <Frame>
-      <Reader g={q.data} startPage={Math.min(p, q.data.num_pages)} prefs={prefs} />
+      {/* Keyed: page and progress belong to one gallery, and "read next" stays on this route. */}
+      <Reader key={id} g={q.data} startPage={Math.min(p, q.data.num_pages)} prefs={prefs} />
     </Frame>
   );
 }
@@ -87,6 +89,7 @@ function Reader({
   const ctl = useRef<Ctl | null>(null);
   const item = toListItem(g);
   const title = galleryTitle(g, prefs.titleLang);
+  const kin = useRelatives(g);
   const bookmarked = useLiveQuery(
     () => db.bookmarks.get([g.id, page]).then(Boolean),
     [g.id, page],
@@ -99,7 +102,7 @@ function Reader({
   const wasDone = useRef<boolean | null>(null);
   const [stamp, setStamp] = useState(false);
   useEffect(() => {
-    db.progress.get(g.id).then((p) => (wasDone.current = !!p && p.page >= p.numPages));
+    db.progress.get(g.id).then((p) => (wasDone.current = isFinished(p)));
   }, [g.id]);
   useEffect(() => {
     if (page < g.num_pages || wasDone.current !== false) return;
@@ -109,8 +112,10 @@ function Reader({
     return () => clearTimeout(t);
   }, [page, g.num_pages]);
 
-  // Progress and the URL follow the page, debounced so a fast scroll writes once.
+  // Progress and the URL follow the page, debounced so a fast scroll writes once. The last page is
+  // saved at once: leaving for the next gallery right away must not lose "finished".
   useEffect(() => {
+    if (page >= g.num_pages) saveProgress(item, page);
     const t = setTimeout(() => {
       saveProgress(item, page);
       navigate({ search: { p: page }, replace: true });
@@ -234,7 +239,14 @@ function Reader({
         bookmarked={bookmarked}
         onBookmark={bookmark}
       />
-      <SettingsPanel prefs={prefs} open={panel === "settings"} onClose={() => setPanel(null)} />
+      <SettingsPanel
+        prefs={prefs}
+        versions={kin.versions}
+        page={page}
+        total={g.num_pages}
+        open={panel === "settings"}
+        onClose={() => setPanel(null)}
+      />
       <PagesPanel
         g={g}
         page={page}

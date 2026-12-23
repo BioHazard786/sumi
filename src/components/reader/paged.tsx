@@ -1,10 +1,10 @@
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
-import { imgUrl } from "@/lib/img";
 import type { Page } from "@/lib/nh-schema";
 import { slideOf, spreads } from "@/lib/spread";
 import { cn } from "@/lib/utils";
+import { PageImg } from "./page-img";
 import type { ReaderProps } from "./types";
 
 /** One page or a spread per slide. Swipe, momentum and snap come from Embla; RTL is Embla's own direction. */
@@ -111,12 +111,9 @@ function Slide({
   zoomed: { current: boolean };
 }) {
   const imgs = pages.map((p) => (
-    <img
+    <PageImg
       key={p.number}
-      src={imgUrl(p.path)}
-      alt={`Page ${p.number}`}
-      width={p.width}
-      height={p.height}
+      page={p}
       draggable={false}
       style={fit === "height" ? { maxWidth: `${100 / pages.length}%` } : undefined}
       className={cn(

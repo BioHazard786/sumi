@@ -1,7 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
-import { imgUrl } from "@/lib/img";
+import { rowInView } from "@/lib/spread";
 import { cn } from "@/lib/utils";
+import { PageImg } from "./page-img";
 import type { ReaderProps } from "./types";
 
 const GAP = 16;
@@ -26,7 +27,7 @@ export function Vertical({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
 
   const items = v.getVirtualItems();
   const offset = v.scrollOffset ?? 0;
-  const cur = (items.find((it) => it.end > offset + 120) ?? items[0])?.index ?? 0;
+  const cur = rowInView(items, offset, v.scrollRect?.height ?? 0, v.getTotalSize());
   useEffect(() => onPage(cur + 1), [cur, onPage]);
 
   useEffect(() => {
@@ -70,11 +71,8 @@ export function Vertical({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
               className="absolute top-0 left-0 w-full"
               style={{ transform: `translateY(${it.start}px)`, paddingBottom: prefs.gap ? GAP : 0 }}
             >
-              <img
-                src={imgUrl(p.path)}
-                alt={`Page ${p.number}`}
-                width={p.width}
-                height={p.height}
+              <PageImg
+                page={p}
                 style={{ aspectRatio: `${p.width} / ${p.height}` }}
                 className="block w-full bg-white/5"
               />

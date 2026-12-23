@@ -16,7 +16,12 @@ export type Progress = {
   page: number;
   numPages: number;
   updatedAt: number;
+  /** First time the last page was reached; stays when the gallery is opened again. */
+  finishedAt?: number;
 };
+/** Rows from before `finishedAt` count as finished when they stopped on the last page. */
+export const isFinished = (p: Progress | undefined) =>
+  !!p && (p.finishedAt !== undefined || p.page >= p.numPages);
 export type Setting = { key: string; value: unknown };
 /** A followed artist, group, parody or tag; `id` is the tag id. */
 export type Follow = { id: number; tag: Tag; addedAt: number };

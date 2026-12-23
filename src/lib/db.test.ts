@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { db, exportAll, importAll, mergeFavs, type Fav } from "./db";
-import { deleteShelf, renameShelf } from "./lists";
+import { db, exportAll, importAll, isFinished, mergeFavs, type Fav } from "./db";
+import { deleteShelf, renameShelf, saveProgress } from "./lists";
 
 const item = {
   id: 1,
@@ -53,4 +53,19 @@ test("renaming a shelf merges names; deleting drops marks left empty", async () 
   expect(await db.marks.get(1)).toBeUndefined(); // no rating, no shelf: gone
   expect((await db.marks.get(2))?.rating).toBe(3); // rated: kept, shelf removed
   expect((await db.marks.get(2))?.shelves).toEqual([]);
+});
+
+test("a finished gallery stays finished when it is opened again", async () => {
+  await db.progress.clear();
+  await saveProgress(item, 2);
+  expect(isFinished(await db.progress.get(1))).toBe(false);
+  await saveProgress(item, 3);
+  await saveProgress(item, 1);
+  const p = await db.progress.get(1);
+  expect(p?.page).toBe(1);
+  expect(isFinished(p)).toBe(true);
+  // A row from before `finishedAt` existed.
+  await db.progress.put({ id: 2, item, page: 3, numPages: 3, updatedAt: 5 });
+  await saveProgress({ ...item, id: 2 }, 1);
+  expect((await db.progress.get(2))?.finishedAt).toBe(5);
 });
