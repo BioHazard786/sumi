@@ -125,7 +125,41 @@ export function GalleryList({
   );
 }
 
-/** Cards grid + IntersectionObserver sentinel + "Load more" button (keyboard/a11y fallback). */
+/** Loads more as the end of a list comes near, with a button as the keyboard/a11y fallback. */
+export function LoadMore({
+  more,
+  loading,
+  onMore,
+  count,
+}: {
+  more: boolean;
+  loading: boolean;
+  onMore: () => void;
+  /** Items loaded so far: a change looks again, in case the end is still in view. */
+  count: number;
+}) {
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !more || loading) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && onMore(), {
+      rootMargin: "600px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, loading, onMore, count]);
+  return (
+    <div ref={sentinel} className="flex justify-center py-8">
+      {more && (
+        <Button variant="outline" onClick={() => onMore()} disabled={loading}>
+          {loading ? <Spinner /> : null} Load more
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Cards grid that keeps loading as you scroll. */
 export function InfiniteGalleries({
   options,
   hideRead,
@@ -142,21 +176,6 @@ export function InfiniteGalleries({
       .flatMap((p) => p.result)
       .filter((m) => !seen.has(m.id) && seen.add(m.id));
   }, [q.data]);
-
-  const sentinel = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !hasNextPage) return;
-    const io = new IntersectionObserver(
-      ([e]) => e.isIntersecting && !isFetchingNextPage && fetchNextPage(),
-      {
-        rootMargin: "600px",
-      },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
 
   if (q.isPending) return <CardSkeletons />;
   if (q.isError && !items.length)
@@ -179,13 +198,12 @@ export function InfiniteGalleries({
   return (
     <>
       <GalleryList items={items} hideRead={hideRead} fresh={fresh} />
-      <div ref={sentinel} className="flex justify-center py-8">
-        {hasNextPage && (
-          <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
-            {isFetchingNextPage ? <Spinner /> : null} Load more
-          </Button>
-        )}
-      </div>
+      <LoadMore
+        more={q.hasNextPage}
+        loading={q.isFetchingNextPage}
+        onMore={q.fetchNextPage}
+        count={items.length}
+      />
     </>
   );
 }

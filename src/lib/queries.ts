@@ -114,19 +114,19 @@ export const tagSearch = (tag: Tag, lang: string) =>
   `${tag.type}:"${tag.name}"${lang && ` language:"${lang}"`}`;
 
 /**
- * A follow's 25 newest uploads. nhentai does the language filtering: under a busy tag only a few
- * of the 25 newest are in any one language, so filtering them here would hide most of it.
+ * A page of 25 of a follow's uploads, newest first. nhentai does the language filtering: under a busy tag only a few
+ * of any 25 are in any one language, so filtering them here would hide most of it.
  */
-export const feedQuery = (tag: Tag, lang: string) =>
+export const feedQuery = (tag: Tag, lang: string, page = 1) =>
   queryOptions({
-    queryKey: ["feed", tag.id, lang],
+    queryKey: ["feed", tag.id, lang, page],
     queryFn: () =>
       limited(async () => {
         const key = await getApiKey();
         const r = lang
-          ? await searchFn({ data: { query: tagSearch(tag, lang), sort: "date", page: 1, key } })
-          : await taggedFn({ data: { tagId: tag.id, page: 1, key } });
-        return r.result;
+          ? await searchFn({ data: { query: tagSearch(tag, lang), sort: "date", page, key } })
+          : await taggedFn({ data: { tagId: tag.id, page, key } });
+        return { items: r.result, more: page < r.num_pages };
       }),
     staleTime: 15 * 60_000,
     retry: (n, e) => n < 2 && !/rate limit/.test(String(e.message)),

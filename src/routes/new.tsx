@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowClockwiseIcon, ChecksIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import type { Follow } from "@/lib/db";
 import { MAX_FOLLOWS, useFeed } from "@/lib/feed";
@@ -12,7 +12,12 @@ import { useTaste } from "@/lib/taste";
 import { cn } from "@/lib/utils";
 import { groupWorks } from "@/lib/works";
 import { Choice } from "@/components/app/choice";
-import { CardSkeletons, GalleryList, InfiniteGalleries } from "@/components/app/gallery-grid";
+import {
+  CardSkeletons,
+  GalleryList,
+  InfiniteGalleries,
+  LoadMore,
+} from "@/components/app/gallery-grid";
 import { Burst } from "@/components/app/sfx";
 import { tagLabel, TagPicker } from "@/components/app/tag-picker";
 import { Button } from "@/components/ui/button";
@@ -31,9 +36,21 @@ const LANG_NAMES = { english: "English ", japanese: "Japanese ", chinese: "Chine
 function New() {
   const { f } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const feed = useFeed();
   const { prefs, ready } = usePrefsState();
   const { feedLang, feedSeenId, hideRead } = prefs;
+  // Pages loaded per follow. Another language is another timeline, so it starts over.
+  const [depth, setDepth] = useState({ lang: feedLang, pages: new Map<number, number>() });
+  const feed = useFeed(depth.lang === feedLang ? depth.pages : undefined);
+  const next = feed.next.join();
+  const more = useCallback(
+    () =>
+      setDepth((d) => {
+        const pages = new Map(d.lang === feedLang ? d.pages : []);
+        for (const id of next.split(",").map(Number)) pages.set(id, (pages.get(id) ?? 1) + 1);
+        return { lang: feedLang, pages };
+      }),
+    [next, feedLang],
+  );
   const [editing, setEditing] = useState(false);
 
   // The first visit draws the line: what's already there is the past, uploads from now on are new.
@@ -49,6 +66,10 @@ function New() {
   const fresh = count(feed.fresh);
   const newFrom = (x: Follow) =>
     count(feed.fresh.filter((i) => feed.from.get(i.id)?.some((y) => y.id === x.id)));
+  // Only what's above the line: an upload loaded later must never land above where you're reading.
+  const shown = feed.fresh.filter((i) => i.id >= feed.line);
+  const earlier =
+    shown.length < feed.fresh.length ? [] : feed.earlier.filter((i) => i.id >= feed.line);
   const reasons = new Map(
     [...feed.from].map(([id, by]) => [id, by.map((x) => tagLabel(x.tag)).join(", ")]),
   );
@@ -171,7 +192,7 @@ function New() {
                 </div>
                 {fresh > 0 ? (
                   <GalleryList
-                    items={feed.fresh}
+                    items={shown}
                     fresh={new Set(feed.fresh.map((i) => i.id))}
                     reasons={reasons}
                   />
@@ -181,15 +202,19 @@ function New() {
                   </p>
                 )}
               </section>
-              {feed.earlier.length > 0 && (
+              {earlier.length > 0 && (
                 <section className="flex flex-col gap-4">
                   <h2 className="font-display text-4xl leading-none">Earlier</h2>
-                  <GalleryList items={feed.earlier} hideRead={hideRead} reasons={reasons} />
-                  <p className="text-center font-meta text-xs text-muted-foreground">
-                    That's the latest 25 from each. Pick a follow above to see all of its uploads.
-                  </p>
+                  <GalleryList items={earlier} hideRead={hideRead} reasons={reasons} />
                 </section>
               )}
+              {/* A failed follow stops the scroll (Try again is above): going on would leave a gap. */}
+              <LoadMore
+                more={feed.next.length > 0 && !feed.errors}
+                loading={feed.loading}
+                onMore={more}
+                count={shown.length + earlier.length}
+              />
             </>
           )}
         </>
