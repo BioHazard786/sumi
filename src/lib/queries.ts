@@ -11,7 +11,7 @@ import {
   tagsByIdsFn,
 } from "@/server/nh";
 import { db } from "./db";
-import type { Sort, TagType } from "./nh-schema";
+import type { Sort, Tag, TagType } from "./nh-schema";
 import { getApiKey } from "./settings";
 
 export const configQuery = queryOptions({
@@ -48,7 +48,9 @@ export const galleryQuery = (id: number) =>
       // A downloaded gallery is complete: skip the network entirely.
       if (saved && (await db.later.get(id))?.offline) return saved;
       try {
-        return await galleryFn({ data: { id, key: await getApiKey() } });
+        const g = await galleryFn({ data: { id, key: await getApiKey() } });
+        db.tags.bulkPut(g.tags).catch(() => {}); // names for library search; losing them is harmless
+        return g;
       } catch (e) {
         if (saved) return saved;
         throw e;
@@ -70,16 +72,24 @@ export const randomId = async () => (await randomFn({ data: { key: await getApiK
 export const accountFavorites = async (page: number) =>
   accountFavoritesFn({ data: { page, key: await getApiKey() } });
 
-/** Tag ids to tags, in chunks of 100 (the endpoint's limit). Tag names never change, so it caches forever. */
+/** Tag ids to tags: known ones from Dexie, the rest in chunks of 100 (the endpoint's limit), then kept. */
+export async function resolveTags(ids: readonly number[]): Promise<Tag[]> {
+  const known = (await db.tags.bulkGet([...ids])).filter((t) => t !== undefined);
+  const have = new Set(known.map((t) => t.id));
+  const missing = ids.filter((id) => !have.has(id));
+  for (let i = 0; i < missing.length; i += 100) {
+    const got = await limited(() => tagsByIdsFn({ data: { ids: missing.slice(i, i + 100) } }));
+    await db.tags.bulkPut(got);
+    known.push(...got);
+  }
+  return known;
+}
+
+/** Tag names never change, so a resolved list caches forever. */
 export const tagsByIdsQuery = (ids: number[]) =>
   queryOptions({
     queryKey: ["tagsByIds", ids],
-    queryFn: async () => {
-      const out = [];
-      for (let i = 0; i < ids.length; i += 100)
-        out.push(...(await tagsByIdsFn({ data: { ids: ids.slice(i, i + 100) } })));
-      return out;
-    },
+    queryFn: () => resolveTags(ids),
     staleTime: Infinity,
     enabled: ids.length > 0,
   });

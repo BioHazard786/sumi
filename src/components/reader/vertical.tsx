@@ -8,7 +8,7 @@ import type { ReaderProps } from "./types";
 const GAP = 16;
 
 /** Continuous strip. Rows are sized from each page's own width/height, so nothing shifts while images load. */
-export function Vertical({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
+export function Vertical({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) {
   const parent = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({
     count: g.pages.length,
@@ -33,10 +33,9 @@ export function Vertical({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
   useEffect(() => {
     ctl.current = {
       next: () =>
-        v.scrollToIndex(Math.min(g.pages.length - 1, cur + 1), {
-          align: "start",
-          behavior: "smooth",
-        }),
+        cur < g.pages.length - 1
+          ? v.scrollToIndex(cur + 1, { align: "start", behavior: "smooth" })
+          : parent.current?.scrollTo({ top: parent.current.scrollHeight, behavior: "smooth" }),
       prev: () => v.scrollToIndex(Math.max(0, cur - 1), { align: "start", behavior: "smooth" }),
       first: () => v.scrollToIndex(0),
       last: () => v.scrollToIndex(g.pages.length - 1, { align: "end" }),
@@ -80,6 +79,7 @@ export function Vertical({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
           );
         })}
       </div>
+      {end}
     </div>
   );
 }

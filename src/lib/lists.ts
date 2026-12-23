@@ -155,3 +155,13 @@ export async function deleteShelf(name: string) {
     });
   await db.marks.filter((m) => !m.rating && !m.shelves.length).delete();
 }
+
+/** "Not interested": gone from For you, and its tags count against similar picks. */
+export async function dismiss(item: ListItem, title: string) {
+  await db.dismissed.put({ id: item.id, item, addedAt: Date.now() });
+  toast.add({
+    title: "Won't suggest it again",
+    description: title,
+    actionProps: { children: "Undo", onClick: () => void db.dismissed.delete(item.id) },
+  });
+}

@@ -8,7 +8,7 @@ import { PageImg } from "./page-img";
 import type { ReaderProps } from "./types";
 
 /** One page or a spread per slide. Swipe, momentum and snap come from Embla; RTL is Embla's own direction. */
-export function Paged({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
+export function Paged({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) {
   const slides = useMemo(
     () => spreads(g.pages, prefs.mode === "double", prefs.coverAlone),
     [g.pages, prefs.mode, prefs.coverAlone],
@@ -29,6 +29,7 @@ export function Paged({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
       const i = embla.selectedScrollSnap();
       setSel(i);
       zoomed.current = false;
+      if (i >= slides.length) return; // the end screen is not a page
       // The last spread reports its last page, so finishing a double-page book counts as finished.
       onPage((i === slides.length - 1 ? slides[i].at(-1)! : slides[i][0]).number);
     };
@@ -94,6 +95,9 @@ export function Paged({ g, prefs, page, onPage, ctl, onTap }: ReaderProps) {
             )}
           </div>
         ))}
+        <div className="h-full min-w-0 flex-[0_0_100%]" dir="ltr">
+          {slides.length - sel <= 2 && end}
+        </div>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { Paged } from "@/components/reader/paged";
 import { PagesPanel, SettingsPanel, type Panel } from "@/components/reader/panels";
 import { toggleFullscreen, Toolbar } from "@/components/reader/toolbar";
 import type { Ctl } from "@/components/reader/types";
+import { UpNext, useUpNext } from "@/components/reader/up-next";
 import { Vertical } from "@/components/reader/vertical";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -69,7 +70,7 @@ function ReaderPage() {
 
 const MODES = ["vertical", "single", "double"] as const;
 const FITS = ["height", "width", "original"] as const;
-const next = <T,>(list: readonly T[], cur: T) => list[(list.indexOf(cur) + 1) % list.length];
+const after = <T,>(list: readonly T[], cur: T) => list[(list.indexOf(cur) + 1) % list.length];
 const BG = { black: "bg-black", gray: "bg-neutral-700", white: "bg-white" } as const;
 
 function Reader({
@@ -90,6 +91,7 @@ function Reader({
   const item = toListItem(g);
   const title = galleryTitle(g, prefs.titleLang);
   const kin = useRelatives(g);
+  const next = useUpNext(g, kin, page >= g.num_pages - 3);
   const bookmarked = useLiveQuery(
     () => db.bookmarks.get([g.id, page]).then(Boolean),
     [g.id, page],
@@ -176,9 +178,9 @@ function Reader({
   useHotkey("Shift+Space", () => ctl.current?.scrollBy(-screen(0.9), true), opts);
   useHotkey("Home", () => ctl.current?.first(), opts);
   useHotkey("End", () => ctl.current?.last(), opts);
-  useHotkey("M", () => setPref("mode", next(MODES, prefs.mode)), opts);
+  useHotkey("M", () => setPref("mode", after(MODES, prefs.mode)), opts);
   useHotkey("T", () => setPref("dir", prefs.dir === "ltr" ? "rtl" : "ltr"), opts);
-  useHotkey("Z", () => setPref("fit", next(FITS, prefs.fit)), opts);
+  useHotkey("Z", () => setPref("fit", after(FITS, prefs.fit)), opts);
   useHotkey("P", () => setPlaying((p) => !p), opts);
   useHotkey("O", () => setPanel("pages"), opts);
   useHotkey("S", () => setPanel("settings"), opts);
@@ -187,6 +189,12 @@ function Reader({
   // Spread shift: flipping "cover alone" re-pairs every spread, which fixes off-by-one books.
   useHotkey("X", () => paged && setPref("coverAlone", !prefs.coverAlone), opts);
   useHotkey("F", () => toggleFullscreen(), opts);
+  const first = next.list[0];
+  useHotkey(
+    "N",
+    () => first && navigate({ params: { id: first.item.id }, search: { p: first.page } }),
+    { enabled: !panel && page >= g.num_pages },
+  );
   useHotkey("Escape", () => navigate({ to: "/g/$id", params: { id: g.id } }), opts);
 
   const props = {
@@ -196,6 +204,7 @@ function Reader({
     onPage: setPage,
     ctl,
     onTap: () => setChrome((c) => !c),
+    end: <UpNext item={item} title={title} {...next} />,
   };
   return (
     <div className={cn("relative h-full", BG[prefs.bg])} onPointerMove={wake}>

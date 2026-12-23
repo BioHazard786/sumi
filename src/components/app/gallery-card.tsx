@@ -20,6 +20,8 @@ export type CardMarks = {
   blurred?: boolean;
   /** Unseen on the follow feed. */
   fresh?: boolean;
+  /** Why it was recommended. */
+  reason?: string;
   /** Shows a remove button on the cover, e.g. "Remove from history". */
   onRemove?: () => void;
   removeLabel?: string;
@@ -32,6 +34,7 @@ export function GalleryCard({
   versions = [item],
   blurred,
   fresh,
+  reason,
   onRemove,
   removeLabel = "Remove from history",
 }: { item: ListItem } & CardMarks) {
@@ -124,6 +127,7 @@ export function GalleryCard({
             <span className="truncate">{by}</span>
           </p>
         )}
+        {reason && <p className="line-clamp-2 font-meta text-xs">{reason}</p>}
         <div className="mt-auto flex items-center gap-2 font-meta text-xs text-muted-foreground">
           <span>{item.num_pages}p</span>
           {item.num_favorites > 0 && (

@@ -65,6 +65,7 @@ export function GalleryList({
   own,
   hideRead,
   fresh,
+  reasons,
   onRemove,
   removeLabel,
 }: {
@@ -73,6 +74,8 @@ export function GalleryList({
   hideRead?: boolean;
   /** Ids to badge as NEW. */
   fresh?: ReadonlySet<number>;
+  /** Why each one was picked, by id. */
+  reasons?: ReadonlyMap<number, string>;
   onRemove?: (id: number) => void;
   removeLabel?: string;
 }) {
@@ -111,6 +114,7 @@ export function GalleryList({
               rating={rating}
               blurred={!own && bl.mode === "blur" && blocked(i, bl.ids)}
               fresh={versions.some((v) => fresh?.has(v.id))}
+              reason={reasons?.get(i.id)}
               onRemove={onRemove && (() => onRemove(i.id))}
               removeLabel={removeLabel}
             />

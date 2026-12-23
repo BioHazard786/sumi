@@ -44,6 +44,9 @@ export type Mark = {
   updatedAt: number;
 };
 
+/** "Not interested" on a recommendation. */
+export type Dismissed = { id: number; item: ListItem; addedAt: number };
+
 class SumiDB extends Dexie {
   favorites!: EntityTable<Fav, "id">;
   later!: EntityTable<Later, "id">;
@@ -53,6 +56,9 @@ class SumiDB extends Dexie {
   /** Keyed by [gallery id, page]. */
   bookmarks!: Table<Bookmark, [number, number]>;
   marks!: EntityTable<Mark, "id">;
+  dismissed!: EntityTable<Dismissed, "id">;
+  /** Names for the tag ids that list items carry. A cache, so it isn't in backups. */
+  tags!: EntityTable<Tag, "id">;
 
   constructor() {
     super("sumi");
@@ -67,6 +73,7 @@ class SumiDB extends Dexie {
       bookmarks: "[id+page], id, addedAt",
       marks: "id, rating, *shelves, updatedAt",
     });
+    this.version(3).stores({ dismissed: "id, addedAt", tags: "id" });
   }
 }
 
@@ -90,6 +97,7 @@ const TABLES = [
   "follows",
   "bookmarks",
   "marks",
+  "dismissed",
 ] as const;
 
 /** Backup as JSON. Downloaded page images live in Cache Storage and are not part of it. */

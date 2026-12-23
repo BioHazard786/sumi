@@ -42,6 +42,7 @@ export const HOTKEY_HELP = [
       ["B", "Favorite"],
       ["Shift+B", "Save this page"],
       ["X", "Shift spreads by one page"],
+      ["N", "Read next (on the last page)"],
       ["F", "Fullscreen"],
       ["Esc", "Back to gallery"],
     ],

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Gallery } from "@/lib/nh-schema";
 import type { Prefs } from "@/lib/settings";
 
@@ -25,4 +25,6 @@ export type ReaderProps = {
   ctl: RefObject<Ctl | null>;
   /** Centre tap: show or hide the toolbar. */
   onTap: () => void;
+  /** Shown after the last page. */
+  end: ReactNode;
 };
