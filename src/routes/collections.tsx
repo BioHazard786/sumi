@@ -36,7 +36,8 @@ import { blurClass, usePrefs } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { groupWorks } from "@/lib/works";
 import { useCollections } from "@/components/app/collections";
-import { EmptyState, useWorkProgress } from "@/components/app/gallery-grid";
+import { EmptyState, gridClass, useWorkProgress } from "@/components/app/gallery-grid";
+import { StackTile, tileClass } from "@/components/app/stack-tile";
 import { GalleryRow } from "@/components/app/versions";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,7 +75,6 @@ function Collections() {
 function Overview({ all }: { all: readonly Collection[] }) {
   const navigate = Route.useNavigate();
   const [text, setText] = useState("");
-  const { coverBlur } = usePrefs();
   const link = decode(text);
   return (
     <div className="flex flex-col gap-6">
@@ -106,35 +106,11 @@ function Overview({ all }: { all: readonly Collection[] }) {
         </Button>
       </form>
       {all.length ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className={gridClass}>
           {all.map((c) => (
             <li key={c.id}>
-              <Link
-                to="/collections"
-                search={{ c: c.id }}
-                className="group flex items-center gap-4 border-2 border-foreground p-3 hover:bg-muted"
-              >
-                <span className="flex h-20 w-28 shrink-0 gap-1">
-                  {c.entries.slice(0, 2).map((e) => (
-                    <span
-                      key={e.item.id}
-                      className="flex-1 overflow-hidden border border-foreground bg-muted"
-                    >
-                      <img
-                        src={thumbUrl(e.item.thumbnail)}
-                        alt=""
-                        loading="lazy"
-                        className={cn("size-full object-cover", blurClass(coverBlur))}
-                      />
-                    </span>
-                  ))}
-                </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="line-clamp-2 font-display text-2xl leading-none">{c.name}</span>
-                  <span className="font-meta text-xs text-muted-foreground">
-                    {c.entries.length} {c.entries.length === 1 ? "gallery" : "galleries"}
-                  </span>
-                </span>
+              <Link to="/collections" search={{ c: c.id }} className={tileClass}>
+                <StackTile name={c.name} items={c.entries.map((e) => e.item)} />
               </Link>
             </li>
           ))}

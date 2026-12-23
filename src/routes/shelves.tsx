@@ -4,11 +4,9 @@ import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/reac
 import { useState } from "react";
 import { z } from "zod";
 import { db, type Mark } from "@/lib/db";
-import { thumbUrl } from "@/lib/img";
 import { deleteShelf, renameShelf, toggleShelf } from "@/lib/lists";
-import { blurClass, usePrefs } from "@/lib/settings";
-import { cn } from "@/lib/utils";
 import { EmptyState, GalleryList, gridClass } from "@/components/app/gallery-grid";
+import { StackTile, tileClass } from "@/components/app/stack-tile";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,7 +60,9 @@ function Overview({ shelves }: { shelves: Shelf[] }) {
         <ul className={gridClass}>
           {shelves.map((x) => (
             <li key={x.name}>
-              <ShelfTile shelf={x} />
+              <Link to="/shelves" search={{ s: x.name }} className={tileClass}>
+                <StackTile name={x.name} items={x.items.map((m) => m.item)} />
+              </Link>
             </li>
           ))}
         </ul>
@@ -72,46 +72,6 @@ function Overview({ shelves }: { shelves: Shelf[] }) {
         </EmptyState>
       )}
     </div>
-  );
-}
-
-/** Up to three covers fanned like a stack, the newest on top. */
-function ShelfTile({ shelf }: { shelf: Shelf }) {
-  const { coverBlur } = usePrefs();
-  const covers = shelf.items.slice(0, 3).reverse();
-  const turn = ["-rotate-6 -translate-x-3", "rotate-3 translate-x-2", "rotate-0"].slice(
-    -covers.length,
-  );
-  return (
-    <Link
-      to="/shelves"
-      search={{ s: shelf.name }}
-      className="group flex flex-col gap-3 border-2 border-foreground bg-background p-3 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-    >
-      <div className="relative grid aspect-[250/353] place-items-center overflow-hidden bg-muted">
-        {covers.map((m, i) => (
-          <img
-            key={m.id}
-            src={thumbUrl(m.item.thumbnail)}
-            alt=""
-            loading="lazy"
-            className={cn(
-              "absolute h-[82%] w-auto border-2 border-foreground object-cover shadow-[-3px_3px_0_var(--color-foreground)] transition-transform group-hover:scale-[1.03]",
-              turn[i],
-              blurClass(coverBlur),
-            )}
-          />
-        ))}
-      </div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate font-display text-2xl leading-none tracking-wide">
-          {shelf.name}
-        </span>
-        <span className="shrink-0 font-meta text-xs text-muted-foreground">
-          {shelf.items.length}
-        </span>
-      </div>
-    </Link>
   );
 }
 
