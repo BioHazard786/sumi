@@ -5,14 +5,15 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
 # Bun preset here only: on Vercel, Netlify and Cloudflare Nitro still picks its own preset.
-RUN NITRO_PRESET=bun bun run build
+RUN NITRO_PRESET=bun bun run build && mkdir .data
 
 # The build is self-contained (Nitro bundles its dependencies), so the runtime is just Bun.
 FROM oven/bun:1.5-alpine
 WORKDIR /app
 COPY --from=build /app/.output ./.output
-# Device sync keeps its SQLite file here; a new volume takes over this owner.
-RUN mkdir .data && chown bun:bun .data
+# Device sync keeps its SQLite file here; a new volume takes over this owner. Copied, not made with
+# RUN, so building for another CPU needs no emulation.
+COPY --from=build --chown=bun:bun /app/.data ./.data
 USER bun
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 EXPOSE 3000

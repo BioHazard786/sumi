@@ -42,12 +42,12 @@ Anonymous access works. For account favorites, set a key one of two ways:
 
 One codebase, four targets. Nitro picks the preset on Vercel and Netlify, and `build:cf` sets Cloudflare's; elsewhere set `NITRO_PRESET`.
 
-| Target             | How                                                                                                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| VPS / Docker       | `docker compose up --build` (port 3000), or `NITRO_PRESET=bun bun run build && bun run start`. Put it behind HTTPS (Caddy, nginx).                                                                                       |
-| Cloudflare Workers | `bun run build:cf && bunx wrangler deploy`, then `bunx wrangler secret put NHENTAI_API_KEY`. The build needs Node (Wrangler can't prerender under Bun). In Cloudflare's CI, set the build command to `bun run build:cf`. |
-| Netlify            | Connect the repo (build command `bun run build`). Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                |
-| Vercel             | Import the repo. Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                                                 |
+| Target             | How                                                                                                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VPS / Docker       | `docker compose up -d` (port 3000) runs the ready-made image, `ghcr.io/biohazard786/sumi`; update with `docker compose pull && docker compose up -d`. From source: `NITRO_PRESET=bun bun run build && bun run start`. Put it behind HTTPS (Caddy, nginx). |
+| Cloudflare Workers | `bun run build:cf && bunx wrangler deploy`, then `bunx wrangler secret put NHENTAI_API_KEY`. The build needs Node (Wrangler can't prerender under Bun). In Cloudflare's CI, set the build command to `bun run build:cf`.                                  |
+| Netlify            | Connect the repo (build command `bun run build`). Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                                                 |
+| Vercel             | Import the repo. Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                                                                                  |
 
 Installing as an app, the service worker and device sync need HTTPS (localhost is fine).
 
