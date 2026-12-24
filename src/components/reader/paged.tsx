@@ -2,13 +2,14 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import type { Page } from "@/lib/nh-schema";
-import { slideOf, spreads } from "@/lib/spread";
+import { slideOf, spreads, tapSide } from "@/lib/spread";
 import { cn } from "@/lib/utils";
+import type { Scans } from "./ahead";
 import { PageImg } from "./page-img";
 import type { ReaderProps } from "./types";
 
 /** One page or a spread per slide. Swipe, momentum and snap come from Embla; RTL is Embla's own direction. */
-export function Paged({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) {
+export function Paged({ g, prefs, page, onPage, ctl, onTap, end, scans }: ReaderProps) {
   const slides = useMemo(
     () => spreads(g.pages, prefs.mode === "double", prefs.coverAlone),
     [g.pages, prefs.mode, prefs.coverAlone],
@@ -69,12 +70,9 @@ export function Paged({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) 
   const tap = (e: React.MouseEvent) => {
     const moved = Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y);
     if (!embla || moved > 8 || zoomed.current) return;
-    if (!prefs.tapZones) return onTap();
-    const x = e.clientX / window.innerWidth;
-    const back = prefs.dir === "ltr" ? x < 0.3 : x > 0.7;
-    const fwd = prefs.dir === "ltr" ? x > 0.7 : x < 0.3;
-    if (back) embla.scrollPrev();
-    else if (fwd) embla.scrollNext();
+    const side = tapSide(e.clientX / window.innerWidth, prefs.dir, prefs.tapZones);
+    if (side < 0) embla.scrollPrev();
+    else if (side > 0) embla.scrollNext();
     else onTap();
   };
 
@@ -91,7 +89,13 @@ export function Paged({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) 
           <div key={s[0].number} className="h-full min-w-0 flex-[0_0_100%]">
             {/* Only the neighbours are mounted, which is also the preload window. */}
             {Math.abs(i - sel) <= 2 && (
-              <Slide pages={s} fit={prefs.fit} dir={prefs.dir} zoomed={zoomed} />
+              <Slide
+                pages={s}
+                scans={prefs.trim ? scans : undefined}
+                fit={prefs.fit}
+                dir={prefs.dir}
+                zoomed={zoomed}
+              />
             )}
           </div>
         ))}
@@ -105,11 +109,14 @@ export function Paged({ g, prefs, page, onPage, ctl, onTap, end }: ReaderProps) 
 
 function Slide({
   pages,
+  scans,
   fit,
   dir,
   zoomed,
 }: {
   pages: Page[];
+  /** Given only when trimming. */
+  scans?: Scans;
   fit: "width" | "height" | "original";
   dir: "ltr" | "rtl";
   zoomed: { current: boolean };
@@ -118,6 +125,7 @@ function Slide({
     <PageImg
       key={p.number}
       page={p}
+      crop={scans && (scans[p.number]?.crop ?? null)}
       draggable={false}
       style={fit === "height" ? { maxWidth: `${100 / pages.length}%` } : undefined}
       className={cn(

@@ -1,7 +1,7 @@
 import { toast } from "@/components/ui/toast";
 import { db, isFinished, mergeFavs, type Fav } from "./db";
 import { accountFavorites } from "./queries";
-import { getApiKey } from "./settings";
+import { getApiKey, type Layout } from "./settings";
 import type { ListItem, Page, Tag } from "./nh-schema";
 import { getConfig, setFavoriteFn } from "@/server/nh";
 
@@ -58,8 +58,8 @@ export async function importAccountFavorites(onPage?: (p: number, of: number) =>
   return merged.length - have.length;
 }
 
-/** Incognito skips it, so nothing read then shows in history or resume. */
-export async function saveProgress(item: ListItem, page: number) {
+/** Incognito skips it, so nothing read then shows in history or resume. Without a layout, the old one stays. */
+export async function saveProgress(item: ListItem, page: number, layout?: Partial<Layout>) {
   if ((await db.settings.get("incognito"))?.value) return;
   const now = Date.now();
   await db.transaction("rw", db.progress, async () => {
@@ -69,6 +69,7 @@ export async function saveProgress(item: ListItem, page: number) {
       : page >= item.num_pages
         ? now
         : undefined;
+    const look = layout ?? cur?.layout;
     await db.progress.put({
       id: item.id,
       item,
@@ -76,6 +77,7 @@ export async function saveProgress(item: ListItem, page: number) {
       numPages: item.num_pages,
       updatedAt: now,
       ...(finishedAt !== undefined && { finishedAt }),
+      ...(look && { layout: look }),
     });
   });
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rowInView, slideOf, spreads } from "./spread";
+import { anchorAt, anchorY, rowInView, slideOf, spreads, stripRows, tapSide } from "./spread";
 import type { Page } from "./nh-schema";
 
 const pg = (number: number, w = 100, h = 150): Page => ({
@@ -52,4 +52,18 @@ test("a last page shorter than the screen still counts as reached", () => {
   expect(rowInView(rows, 1000, 800, 2200)).toBe(2);
   expect(rowInView(rows, 1400, 800, 2200)).toBe(3);
   expect(rowInView([], 0, 800, 0)).toBe(0);
+});
+
+test("a point on the strip stays put through zoom and trimmed pages", () => {
+  const before = stripRows([1.5, 1.5, 1.5], 100, 0);
+  const a = anchorAt(before, 225); // halfway down page 2
+  expect(a).toEqual({ row: 1, part: 0.5 });
+  expect(anchorY(stripRows([1.5, 1.5, 1.5], 200, 0), a)).toBe(450);
+  expect(anchorY(stripRows([1.2, 1, 1.5], 100, 0), a)).toBe(170);
+});
+
+test("tap zones follow the reading direction", () => {
+  expect([0.1, 0.5, 0.9].map((x) => tapSide(x, "ltr", true))).toEqual([-1, 0, 1]);
+  expect([0.1, 0.5, 0.9].map((x) => tapSide(x, "rtl", true))).toEqual([1, 0, -1]);
+  expect(tapSide(0.9, "ltr", false)).toBe(0);
 });

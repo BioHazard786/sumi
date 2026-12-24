@@ -40,6 +40,18 @@ function precacheSw(): Plugin {
   };
 }
 
+// Where device sync (src/server/sync.ts) keeps its rows. Nitro builds the options into the private
+// server bundle, so a new Turso token needs a new deploy.
+const { NITRO_PRESET, WORKERS_CI, CF_PAGES, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN } = process.env;
+const syncDatabase = TURSO_DATABASE_URL
+  ? {
+      connector: "libsql-http" as const,
+      options: { url: TURSO_DATABASE_URL, authToken: TURSO_AUTH_TOKEN },
+    }
+  : NITRO_PRESET?.startsWith("cloudflare") || WORKERS_CI || CF_PAGES
+    ? { connector: "cloudflare-d1" as const, options: { bindingName: "DB" } }
+    : { connector: "sqlite" as const, options: {} }; // .data/db.sqlite
+
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
@@ -47,7 +59,13 @@ const config = defineConfig({
     // One build, four hosts: Nitro picks the preset on Vercel, Netlify and Cloudflare CI.
     // Elsewhere set NITRO_PRESET (node-server is the default, for a VPS or Docker).
     nitro({
-      handlers: [{ route: "/img/**", handler: "./src/server/img.ts" }],
+      handlers: [
+        { route: "/img/**", handler: "./src/server/img.ts" },
+        { route: "/sync", method: "POST", handler: "./src/server/sync.ts" },
+      ],
+      experimental: { database: true },
+      database: { default: syncDatabase },
+      devDatabase: { default: { connector: "sqlite", options: {} } },
     }),
     tailwindcss(),
     // Lists, progress and downloads live in IndexedDB, so every route renders on the client

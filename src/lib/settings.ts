@@ -7,8 +7,14 @@ export const DEFAULTS = {
   titleLang: "english" as TitleLang,
   /** Leads a work that exists in several languages, and narrows For you. "" is no preference. */
   preferLang: "english" as "" | "english" | "japanese" | "chinese",
-  mode: "vertical" as "vertical" | "single" | "double",
+  mode: "vertical" as "vertical" | "single" | "double" | "guided",
   dir: "ltr" as "ltr" | "rtl",
+  /** Guided has its own direction: manga is right to left, whatever the other modes are set to. */
+  guidedDir: "rtl" as "ltr" | "rtl",
+  /** Guided: the whole page before its panels. */
+  guidedWhole: true,
+  /** Cuts blank margins off pages. */
+  trim: true,
   fit: "width" as "width" | "height" | "original",
   coverAlone: true,
   /** Reader backdrop. */
@@ -46,6 +52,9 @@ export const DEFAULTS = {
   feedSeenId: 0,
 };
 export type Prefs = typeof DEFAULTS;
+
+/** What the reader remembers for each gallery; the prefs are where a new one starts. */
+export type Layout = Pick<Prefs, "mode" | "dir" | "guidedDir" | "fit" | "coverAlone">;
 
 /** Live prefs from Dexie. `ready` is false until the first read lands (defaults are returned meanwhile). */
 export function usePrefsState(): { prefs: Prefs; ready: boolean } {

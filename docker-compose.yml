@@ -6,4 +6,10 @@ services:
     environment:
       # Optional. When set, the key lives only on the server and Settings greys out its field.
       NHENTAI_API_KEY: ${NHENTAI_API_KEY:-}
+    volumes:
+      # Device sync: what linked devices share, encrypted.
+      - sumi-data:/app/.data
     restart: unless-stopped
+
+volumes:
+  sumi-data:

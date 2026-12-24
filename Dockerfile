@@ -11,6 +11,8 @@ RUN NITRO_PRESET=bun bun run build
 FROM oven/bun:1.5-alpine
 WORKDIR /app
 COPY --from=build /app/.output ./.output
+# Device sync keeps its SQLite file here; a new volume takes over this owner.
+RUN mkdir .data && chown bun:bun .data
 USER bun
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 EXPOSE 3000

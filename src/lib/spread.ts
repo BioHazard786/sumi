@@ -45,3 +45,27 @@ export function rowInView(
   if (viewport > 0 && offset + viewport >= total - 2) return rows.at(-1)!.index;
   return (rows.find((r) => r.end > offset + 120) ?? rows[0]!).index;
 }
+
+export type Row = { index: number; start: number; end: number };
+
+/** The vertical strip's rows, exact before any image loads. `ratios` are height / width. */
+export function stripRows(ratios: readonly number[], width: number, gap: number): Row[] {
+  let y = 0;
+  return ratios.map((r, index) => ({ index, start: y, end: (y += r * width + gap) }));
+}
+
+/** A height on the strip as a row and how far into it, which outlives a change of row sizes. */
+export function anchorAt(rows: readonly Row[], y: number) {
+  const r = rows.find((q) => q.end > y) ?? rows.at(-1)!;
+  return { row: r.index, part: (y - r.start) / (r.end - r.start) };
+}
+export const anchorY = (rows: readonly Row[], a: ReturnType<typeof anchorAt>) => {
+  const r = rows[a.row]!;
+  return r.start + a.part * (r.end - r.start);
+};
+
+/** What a tap at `x` (0 to 1 across the screen) asks for: 1 forward, -1 back, 0 the toolbar. */
+export function tapSide(x: number, dir: "ltr" | "rtl", zones: boolean) {
+  if (!zones || (x >= 0.3 && x <= 0.7)) return 0;
+  return x > 0.7 === (dir === "ltr") ? 1 : -1;
+}

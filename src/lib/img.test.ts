@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { imgUrl, offlineUrl, setServers, thumbUrl, upstreamUrl } from "./img";
+import { imgUrl, nextServer, offlineUrl, setServers, thumbUrl, upstreamUrl } from "./img";
 
 const s = { i: ["https://i1.x", "https://i2.x"], t: ["https://t1.x"] };
 
@@ -31,4 +31,12 @@ test("a retry moves on to the next server and comes back around", () => {
   const at = (n: number) => imgUrl("galleries/9/1.jpg", n);
   expect(at(1)).not.toBe(at(0));
   expect(at(2)).toBe(at(0));
+});
+
+test("a failed image moves to the next server of its own kind", () => {
+  setServers({ i: ["https://i1.x"], t: ["https://t1.x", "https://t2.x"] });
+  expect(nextServer("https://t1.x/galleries/9/1t.jpg")).toBe("https://t2.x/galleries/9/1t.jpg");
+  expect(nextServer("https://t2.x/galleries/9/1t.jpg")).toBe("https://t1.x/galleries/9/1t.jpg");
+  expect(nextServer("https://elsewhere.x/a.jpg")).toBeNull();
+  setServers(s);
 });

@@ -66,6 +66,8 @@ self.addEventListener("fetch", (e) => {
   const cdn = url.hostname.match(CDN_HOST);
   if (cdn) return e.respondWith(image(req, `/img/${cdn[1]}${url.pathname}`));
   if (url.origin !== location.origin) return;
+  // Thumbnails only: downloaded pages are opaque copies, which PDF export couldn't read.
+  if (url.pathname.startsWith("/img/t/")) return e.respondWith(image(req, url.pathname));
   if (req.mode === "navigate") return e.respondWith(shell(req));
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/sakuga-vfx/")) {
     e.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)));

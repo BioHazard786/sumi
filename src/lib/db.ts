@@ -1,6 +1,7 @@
 import Dexie from "dexie";
-import type { EntityTable, Table } from "dexie";
+import type { DBCore, EntityTable, Table } from "dexie";
 import type { Gallery, ListItem, Tag } from "./nh-schema";
+import type { Layout } from "./settings";
 
 export type Fav = { id: number; item: ListItem; addedAt: number };
 export type Later = {
@@ -18,6 +19,8 @@ export type Progress = {
   updatedAt: number;
   /** First time the last page was reached; stays when the gallery is opened again. */
   finishedAt?: number;
+  /** How this gallery is read, where that differs from the defaults. */
+  layout?: Partial<Layout>;
 };
 /** Rows from before `finishedAt` count as finished when they stopped on the last page. */
 export const isFinished = (p: Progress | undefined) =>
@@ -53,6 +56,89 @@ export type Entry = { item: ListItem; role: Role };
 /** Galleries linked by hand; the entries are in reading order. */
 export type Collection = { id: string; name: string; entries: Entry[]; updatedAt: number };
 
+/** A changed row that other devices haven't got yet; `id` is JSON [table, key]. */
+export type Change = { id: string; at: number };
+/** This device's link to the others. The one row's id is "main"; no row means sync is off. */
+export type SyncState = {
+  id: string;
+  code: string;
+  /** Everything on the server up to here is already in this browser. */
+  seq: number;
+  lastAt?: number;
+  error?: string;
+};
+
+/** Your data: what backups hold and what syncs between devices. */
+export const TABLES = [
+  "favorites",
+  "later",
+  "progress",
+  "settings",
+  "follows",
+  "bookmarks",
+  "marks",
+  "dismissed",
+  "collections",
+] as const;
+export type TableName = (typeof TABLES)[number];
+
+/** The other settings, the API key above all, stay on the device they were made on. */
+const SHARED_SETTINGS: unknown[] = [
+  "blacklist",
+  "blacklistMode",
+  "titleLang",
+  "preferLang",
+  "feedLang",
+  "feedSeenId",
+];
+export const isSynced = (table: string, key: unknown) =>
+  (TABLES as readonly string[]).includes(table) &&
+  (table !== "settings" || SHARED_SETTINGS.includes(key));
+
+/** Notes every changed key in the outbox, in the same transaction, whoever makes the change. */
+const recordChanges = (core: DBCore): DBCore => ({
+  ...core,
+  transaction: (stores, mode, options) =>
+    core.transaction(
+      mode === "readwrite" && stores.some((s) => (TABLES as readonly string[]).includes(s))
+        ? [...new Set([...stores, "outbox"])]
+        : stores,
+      mode,
+      options,
+    ),
+  table: (name) => {
+    const table = core.table(name);
+    if (!(TABLES as readonly string[]).includes(name)) return table;
+    const { primaryKey } = table.schema;
+    return {
+      ...table,
+      mutate: async (req) => {
+        const keys: unknown[] =
+          req.type === "delete"
+            ? req.keys
+            : req.type === "deleteRange" // clear(): the keys are gone afterwards
+              ? (
+                  await table.query({
+                    trans: req.trans,
+                    values: false,
+                    limit: Infinity,
+                    query: { index: primaryKey, range: req.range },
+                  })
+                ).result
+              : (req.keys ?? req.values.map((v) => primaryKey.extractKey!(v)));
+        const res = await table.mutate(req);
+        const at = Date.now();
+        const values = keys
+          .filter((k) => isSynced(name, k))
+          .map((k): Change => ({ id: JSON.stringify([name, k]), at }));
+        if (values.length)
+          await core.table("outbox").mutate({ type: "put", trans: req.trans, values });
+        return res;
+      },
+    };
+  },
+});
+
 class SumiDB extends Dexie {
   favorites!: EntityTable<Fav, "id">;
   later!: EntityTable<Later, "id">;
@@ -66,6 +152,9 @@ class SumiDB extends Dexie {
   collections!: EntityTable<Collection, "id">;
   /** Names for the tag ids that list items carry. A cache, so it isn't in backups. */
   tags!: EntityTable<Tag, "id">;
+  /** This and `sync` belong to one device, so they aren't in backups. */
+  outbox!: EntityTable<Change, "id">;
+  sync!: EntityTable<SyncState, "id">;
 
   constructor() {
     super("sumi");
@@ -82,6 +171,8 @@ class SumiDB extends Dexie {
     });
     this.version(3).stores({ dismissed: "id, addedAt", tags: "id" });
     this.version(4).stores({ collections: "id, updatedAt" });
+    this.version(5).stores({ outbox: "id", sync: "id" });
+    this.use({ stack: "dbcore", name: "outbox", create: recordChanges });
   }
 }
 
@@ -96,18 +187,6 @@ export function mergeFavs(have: Fav[], incoming: Fav[]) {
   }
   return [...byId.values()];
 }
-
-const TABLES = [
-  "favorites",
-  "later",
-  "progress",
-  "settings",
-  "follows",
-  "bookmarks",
-  "marks",
-  "dismissed",
-  "collections",
-] as const;
 
 /** Backup as JSON. Downloaded page images live in Cache Storage and are not part of it. */
 export async function exportAll() {

@@ -1,4 +1,4 @@
-import { Suspense, use } from "react";
+import { Suspense, use, useEffect } from "react";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
@@ -15,7 +15,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "../components/ui/
 import { TooltipProvider } from "../components/ui/tooltip";
 import { BlurToggle } from "../components/app/blur-toggle";
 import { Toaster } from "../components/ui/toast";
-import { ensureServers } from "../lib/img";
+import { ensureServers, retryImages } from "../lib/img";
+import { startSync } from "../lib/sync";
 import { cdnFn } from "../server/nh";
 
 import appCss from "../styles.css?url";
@@ -76,6 +77,8 @@ function CdnReady({ children }: { children: React.ReactNode }) {
 }
 
 function Shell() {
+  useEffect(retryImages, []);
+  useEffect(startSync, []);
   return (
     <HotkeysProvider defaultOptions={{ platform: detectPlatform() }}>
       <Toaster>
@@ -106,8 +109,8 @@ function Shell() {
               </div>
               <footer className="relative mt-6 border-t-2 border-foreground px-4 py-4 font-meta text-xs text-muted-foreground md:px-8">
                 <Mascot pose="sleep" className="absolute right-10 bottom-full w-16" />
-                Favorites, read later and progress are stored in this browser. Self-hosted; not
-                affiliated with nhentai.
+                Favorites, read later and progress are stored in this browser, and on your other
+                devices if you sync them. Self-hosted; not affiliated with nhentai.
               </footer>
             </SidebarInset>
             <ScrollMascot />

@@ -2,7 +2,9 @@
 
 **墨 · a self-hosted reader for nhentai.** Browse, search, favorite, save for later and read, with a PWA that works offline.
 
-- **Reader:** vertical scroll, single page, or double-page spread. LTR or RTL, three fit modes, pinch zoom, swipe, tap zones, resume where you left off.
+- **Reader:** vertical scroll, single page, double-page spread, or guided panels. LTR or RTL, three fit modes, pinch and double-tap zoom, swipe, tap zones, resume where you left off. Each gallery keeps its own layout, and the screen stays on while you read.
+- **Guided panels:** glides from panel to panel, each filling the screen. Panels are found in your browser.
+- **Trimmed margins:** blank edges are cut off, so the art is larger.
 - **Clean titles:** `(C102) [Circle (Artist)] Original | Translated [English]` shows as the title, with circle and artist under it.
 - **Versions and series:** translations of one work share a card, and sequels are found from their titles. nhentai links neither.
 - **Collections:** link prequels, sequels, side stories and alternates by hand, in reading order. A share link carries the whole list, so nothing is stored on a server.
@@ -10,6 +12,7 @@
 - **New:** the latest uploads from artists, groups and tags you follow, in the language you pick. They stay new until you read them or mark them seen.
 - **Up next:** after the last page comes the next part, then read later, then a pick for you.
 - **Library:** search everything you've kept as you type, offline too. Favorites, read later and history live in your browser (IndexedDB via Dexie). With an API key, favorites also sync to your nhentai account and can be imported from it.
+- **Sync:** press "Start syncing" in Settings and open the link on your other devices. Lists, progress, blacklist and languages follow you, encrypted in the browser, so the server can't read them. There are no accounts.
 - **Offline:** "Download" on a gallery caches its pages, so it opens with no network.
 - **Keyboard:** `⌘K` / `Ctrl+K` command menu (type a gallery number to open it), TanStack Hotkeys everywhere, `?` for the cheat sheet.
 
@@ -37,30 +40,45 @@ Anonymous access works. For account favorites, set a key one of two ways:
 
 ## Hosting
 
-One codebase, four targets. Nitro picks the preset on Vercel, Netlify and Cloudflare CI; elsewhere set `NITRO_PRESET`.
+One codebase, four targets. Nitro picks the preset on Vercel and Netlify, and `build:cf` sets Cloudflare's; elsewhere set `NITRO_PRESET`.
 
-| Target             | How                                                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| VPS / Docker       | `docker compose up --build` (port 3000), or `NITRO_PRESET=bun bun run build && bun run start`. Put it behind HTTPS (Caddy, nginx). |
-| Cloudflare Workers | `NITRO_PRESET=cloudflare_module bun run build && bunx wrangler deploy`, then `bunx wrangler secret put NHENTAI_API_KEY`.           |
-| Netlify            | Connect the repo (build command `bun run build`). Set `NHENTAI_API_KEY` in the dashboard.                                          |
-| Vercel             | Import the repo. Set `NHENTAI_API_KEY` in the dashboard.                                                                           |
+| Target             | How                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VPS / Docker       | `docker compose up --build` (port 3000), or `NITRO_PRESET=bun bun run build && bun run start`. Put it behind HTTPS (Caddy, nginx).                                                                                       |
+| Cloudflare Workers | `bun run build:cf && bunx wrangler deploy`, then `bunx wrangler secret put NHENTAI_API_KEY`. The build needs Node (Wrangler can't prerender under Bun). In Cloudflare's CI, set the build command to `bun run build:cf`. |
+| Netlify            | Connect the repo (build command `bun run build`). Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                |
+| Vercel             | Import the repo. Set `NHENTAI_API_KEY` in the dashboard.                                                                                                                                                                 |
 
-Installing as an app and the service worker need HTTPS (localhost is fine).
+Installing as an app, the service worker and device sync need HTTPS (localhost is fine).
+
+### Device sync
+
+Sync needs a small database on the server. Everything else works without one.
+
+| Target           | Database                                                                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VPS / Docker     | A SQLite file at `.data/db.sqlite`. Compose keeps it in the `sumi-data` volume.                                                                                                                     |
+| Cloudflare       | D1, bound as `DB` in `wrangler.jsonc`. `wrangler deploy` creates it the first time.                                                                                                                 |
+| Vercel / Netlify | Neither keeps files, so use a hosted libSQL database such as [Turso](https://turso.tech). Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` before the build; they go into the private server bundle. |
+
+The sync link is the only key: whoever has it can read and change your library, and nobody can recover the synced copy without it.
 
 ## How it fits together
 
 ```
 src/server/nh.ts        server functions: every nhentai call, validated with zod
-src/server/img.ts       image proxy for PDF export only (browsing and offline load from nhentai's CDN)
+src/server/sync.ts      device sync: stores encrypted rows (sync-core.ts has the SQL)
+src/server/img.ts       image proxy for PDF export and page scans (pages themselves load from nhentai's CDN)
 src/lib/db.ts           Dexie: favorites, later, progress, settings
+src/lib/sync.ts         encrypts changes, sends them and pulls the other devices'
 src/lib/title.ts        takes nhentai titles apart; works.ts matches versions and series with it
 src/lib/foryou.ts       taste profile and ranking for For you and Up next
+src/lib/scan.ts         finds margins and panels on a page's thumbnail
 src/lib/offline.ts      offline copies in Cache Storage (sumi-offline-*, never trimmed)
 src/lib/export.ts       PDF (built in the browser, src/lib/pdf.ts) and CBZ (nhentai's own archive)
 src/lib/save.ts         streams a file to disk through the service worker, like StreamSaver
 sw/sw.js                service worker template; vite.config.ts bakes in the precache list
-src/components/reader/  vertical (TanStack Virtual) and paged (Embla + zoom) readers, panels
+src/components/reader/  vertical, paged (Embla + zoom) and guided readers, side panels
 ```
 
 Styling follows Koma: Bebas Neue / Space Mono, hard-edged boxes, halftone, with hot pink as the one accent.
@@ -70,7 +88,11 @@ Styling follows Koma: Bebas Neue / Space Mono, hard-edged boxes, halftone, with 
 - Versions and series are matched by title among the artist's newest 100 uploads. A sequel with an unrelated title, or a gallery with no artist or group tag, can't be linked.
 - `src/lib/nh-schema.ts` follows the [official OpenAPI spec](https://nhentai.net/api/v2/openapi.json) and fails loudly if responses drift from it.
 - Offline copies are fetched straight from the CDN, which sends no CORS headers, so they are opaque: browsers count each image as several MB of storage, and Settings shows counts rather than bytes.
+- Panels are cut along gutters, straight or slanted, with a little art over them. Pages with no gutters, or art covering much of one, stay whole or give one larger panel. Galleries downloaded before this existed have no trimming or panels offline until downloaded again.
+- Trimming and guided panels fetch each page's thumbnail (about 20 KB) through your server. Turn off "Trim margins" to avoid it outside guided mode.
 - Save as CBZ uses nhentai's archive endpoint, which needs an API key.
 - PDF export reads pages through the `/img` proxy. Vercel caps a function response at 4.5 MB, so a rare huge page image can fail there.
 - PDFs stream to disk only once the service worker controls the page (production, after the first load). Before that, and in Safari, the PDF is assembled in memory first.
+- Sync keeps the newest change to each row. Rate a gallery on one offline device and shelve it on another, and only the later change survives. Downloads, reader layout, the API key and the other settings stay on each device.
+- Anyone who can reach your server can store sync data on it. Put a public one behind access control.
 - IndexedDB can be evicted by the browser. Use Settings → Export now and then.

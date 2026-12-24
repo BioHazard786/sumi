@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { Gallery } from "@/lib/nh-schema";
 import type { Prefs } from "@/lib/settings";
+import type { Scans } from "./ahead";
 
 /** What the hotkeys in the reader page can ask of whichever mode is mounted. */
 export type Ctl = {
@@ -14,6 +15,8 @@ export type Ctl = {
    * modes scroll a page taller than the screen first, then turn the page.
    */
   scrollBy(px: number, smooth?: boolean): void;
+  /** Vertical only: zooms by a factor; 0 goes back to the full strip. */
+  zoom?(by: number): void;
 };
 
 export type ReaderProps = {
@@ -25,6 +28,9 @@ export type ReaderProps = {
   ctl: RefObject<Ctl | null>;
   /** Centre tap: show or hide the toolbar. */
   onTap: () => void;
+  /** Guided only: moved past the last panel. */
+  onEnd: () => void;
+  scans: Scans;
   /** Shown after the last page. */
   end: ReactNode;
 };

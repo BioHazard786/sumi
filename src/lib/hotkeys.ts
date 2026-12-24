@@ -31,13 +31,14 @@ export const HOTKEY_HELP = [
   {
     group: "Reader",
     keys: [
-      ["← / →", "Previous / next (flips in RTL)"],
+      ["← / →", "Previous / next page or panel (flips in RTL)"],
       ["↑ / ↓", "Scroll (paged: turns the page at its edge)"],
       ["Space", "A screen down (Shift+Space: up)"],
       ["Home / End", "First / last page"],
-      ["M", "Cycle mode"],
+      ["M", "Cycle mode (vertical, single, double, guided)"],
       ["T", "Flip direction"],
       ["Z", "Cycle fit"],
+      ["= / - / 0", "Zoom in / out / reset (vertical)"],
       ["P", "Autoplay"],
       ["O", "All pages"],
       ["S", "Reader settings"],

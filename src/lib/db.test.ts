@@ -71,6 +71,17 @@ test("a finished gallery stays finished when it is opened again", async () => {
   expect((await db.progress.get(2))?.finishedAt).toBe(5);
 });
 
+test("a gallery keeps its reader layout, and incognito stores none", async () => {
+  await db.progress.clear();
+  await saveProgress(item, 1, { mode: "guided" });
+  await saveProgress(item, 2);
+  expect(await db.progress.get(1)).toMatchObject({ page: 2, layout: { mode: "guided" } });
+  await db.settings.put({ key: "incognito", value: true });
+  await saveProgress({ ...item, id: 2 }, 1, { mode: "double" });
+  await db.settings.delete("incognito");
+  expect(await db.progress.get(2)).toBeUndefined();
+});
+
 test("a version 2 database opens with its data and the new tables", async () => {
   db.close();
   await Dexie.delete("sumi");
@@ -91,4 +102,28 @@ test("a version 2 database opens with its data and the new tables", async () => 
   await db.dismissed.put({ id: 3, item, addedAt: 2 });
   expect(JSON.parse(await exportAll()).dismissed).toHaveLength(1);
   expect(await db.tags.count()).toBe(0);
+});
+
+test("a version 4 database keeps its data and can record changes", async () => {
+  db.close();
+  await Dexie.delete("sumi");
+  const old = new Dexie("sumi");
+  old.version(4).stores({
+    favorites: "id, addedAt",
+    later: "id, addedAt, offline",
+    progress: "id, updatedAt",
+    settings: "key",
+    follows: "id, addedAt",
+    bookmarks: "[id+page], id, addedAt",
+    marks: "id, rating, *shelves, updatedAt",
+    dismissed: "id, addedAt",
+    tags: "id",
+    collections: "id, updatedAt",
+  });
+  await old.table("favorites").put(fav(7, 1));
+  old.close();
+  await db.open();
+  expect((await db.favorites.get(7))?.addedAt).toBe(1);
+  await db.favorites.delete(7);
+  expect(await db.outbox.count()).toBe(1);
 });

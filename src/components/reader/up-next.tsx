@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { following } from "@/lib/collections";
 import { db } from "@/lib/db";
 import { rank } from "@/lib/foryou";
-import { imgUrl, thumbUrl } from "@/lib/img";
+import { preload, thumbUrl } from "@/lib/img";
 import { byline, itemTitle, toListItem, type Gallery, type ListItem } from "@/lib/nh-schema";
 import { galleryQuery, relatedQuery } from "@/lib/queries";
 import { blurClass, usePrefs } from "@/lib/settings";
@@ -73,7 +73,7 @@ export function useUpNext(g: Gallery, kin: ReturnType<typeof useRelatives>, near
     if (!first) return;
     client.fetchQuery(galleryQuery(first)).then(
       (n) => {
-        for (const p of n.pages.slice(page - 1, page + 1)) new Image().src = imgUrl(p.path);
+        for (const p of n.pages.slice(page - 1, page + 1)) preload(p.path);
       },
       () => {}, // only a head start: opening it will show the error
     );

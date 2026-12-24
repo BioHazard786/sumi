@@ -93,8 +93,8 @@ export function galleryRef(text: string): number | null {
 // --- Dexie
 
 /** `randomUUID` needs HTTPS, and Sumi may well run on plain http at home. */
-const newId = () =>
-  [...crypto.getRandomValues(new Uint8Array(12))]
+export const newId = (bytes = 12) =>
+  [...crypto.getRandomValues(new Uint8Array(bytes))]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 

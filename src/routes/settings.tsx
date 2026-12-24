@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Choice } from "@/components/app/choice";
 import { BlacklistEditor } from "@/components/app/blacklist-editor";
+import { SyncDevices } from "@/components/app/sync-devices";
 import { toast } from "@/components/ui/toast";
 
 export const Route = createFileRoute("/settings")({ component: Settings });
@@ -99,7 +100,10 @@ function Settings() {
           ]}
         />
       </Row>
-      <Row label="Reader mode">
+      <Row
+        label="Reader mode"
+        hint="Where a new gallery starts. Changes made in the reader stay with that gallery."
+      >
         <Choice
           k="mode"
           value={prefs.mode}
@@ -107,16 +111,37 @@ function Settings() {
             ["vertical", "Vertical"],
             ["single", "Single page"],
             ["double", "Double page"],
+            ["guided", "Guided panels"],
           ]}
         />
       </Row>
-      <Row label="Direction" hint="Paged modes only.">
+      <Row label="Direction" hint="Single and double page.">
         <Choice
           k="dir"
           value={prefs.dir}
           options={[
             ["ltr", "Left to right"],
             ["rtl", "Right to left"],
+          ]}
+        />
+      </Row>
+      <Row label="Guided direction" hint="The order panels are read in. Manga is right to left.">
+        <Choice
+          k="guidedDir"
+          value={prefs.guidedDir}
+          options={[
+            ["ltr", "Left to right"],
+            ["rtl", "Right to left"],
+          ]}
+        />
+      </Row>
+      <Row label="Trim margins" hint="Cuts blank edges off pages, so the art is larger.">
+        <Choice
+          k="trim"
+          value={prefs.trim}
+          options={[
+            [true, "On"],
+            [false, "Off"],
           ]}
         />
       </Row>
@@ -182,6 +207,13 @@ function Settings() {
           onChange={(e) => setPref("panicUrl", e.target.value.trim())}
           className="border-foreground"
         />
+      </Row>
+
+      <Row
+        label="Sync devices"
+        hint="Your lists, progress, blacklist and languages. Encrypted before they leave this browser."
+      >
+        <SyncDevices />
       </Row>
 
       <Row label="Storage" hint="Downloads stay until you remove them from Read later.">

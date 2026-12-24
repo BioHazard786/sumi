@@ -8,6 +8,7 @@ import {
   EyeSlashIcon,
   SwapIcon,
   FileIcon,
+  FrameCornersIcon,
   PauseIcon,
   PlayIcon,
   RowsIcon,
@@ -19,9 +20,12 @@ import { Tip } from "./tip";
 import type { Panel } from "./panels";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { panic, setPref, type Prefs } from "@/lib/settings";
+import { panic, type Layout, type Prefs } from "@/lib/settings";
 import type { ListItem } from "@/lib/nh-schema";
 import { cn } from "@/lib/utils";
+
+/** Changes how this gallery is read. */
+export type SetLayout = <K extends keyof Layout>(key: K, value: Layout[K]) => void;
 
 export const toggleFullscreen = () =>
   document.fullscreenElement
@@ -59,6 +63,7 @@ export function Toolbar({
   onPanel,
   bookmarked,
   onBookmark,
+  onLayout,
 }: {
   visible: boolean;
   id: number;
@@ -73,6 +78,7 @@ export function Toolbar({
   onPanel: (p: Panel) => void;
   bookmarked: boolean;
   onBookmark: (el: Element) => void;
+  onLayout: SetLayout;
 }) {
   return (
     <>
@@ -104,7 +110,7 @@ export function Toolbar({
             spacing={0}
             aria-label="Reading mode"
             value={[prefs.mode]}
-            onValueChange={([m]) => m && setPref("mode", m as Prefs["mode"])}
+            onValueChange={([m]) => m && onLayout("mode", m as Prefs["mode"])}
           >
             <Tip label="Vertical scroll (M)">
               <ToggleGroupItem className={onDark} value="vertical" aria-label="Vertical scroll">
@@ -121,37 +127,44 @@ export function Toolbar({
                 <BookOpenIcon />
               </ToggleGroupItem>
             </Tip>
-          </ToggleGroup>
-          <ToggleGroup
-            variant="outline"
-            spacing={0}
-            aria-label="Fit"
-            value={[prefs.fit]}
-            onValueChange={([f]) => f && setPref("fit", f as Prefs["fit"])}
-          >
-            <Tip label="Fit to screen (Z)">
-              <ToggleGroupItem className={onDark} value="height">
-                Fit
-              </ToggleGroupItem>
-            </Tip>
-            <Tip label="Fit width (Z)">
-              <ToggleGroupItem className={onDark} value="width">
-                Width
-              </ToggleGroupItem>
-            </Tip>
-            <Tip label="Original size (Z)">
-              <ToggleGroupItem className={onDark} value="original">
-                1:1
+            <Tip label="Guided panels (M)">
+              <ToggleGroupItem className={onDark} value="guided" aria-label="Guided panels">
+                <FrameCornersIcon />
               </ToggleGroupItem>
             </Tip>
           </ToggleGroup>
+          {prefs.mode !== "guided" && (
+            <ToggleGroup
+              variant="outline"
+              spacing={0}
+              aria-label="Fit"
+              value={[prefs.fit]}
+              onValueChange={([f]) => f && onLayout("fit", f as Prefs["fit"])}
+            >
+              <Tip label="Fit to screen (Z)">
+                <ToggleGroupItem className={onDark} value="height">
+                  Fit
+                </ToggleGroupItem>
+              </Tip>
+              <Tip label="Fit width (Z)">
+                <ToggleGroupItem className={onDark} value="width">
+                  Width
+                </ToggleGroupItem>
+              </Tip>
+              <Tip label="Original size (Z)">
+                <ToggleGroupItem className={onDark} value="original">
+                  1:1
+                </ToggleGroupItem>
+              </Tip>
+            </ToggleGroup>
+          )}
           {prefs.mode !== "vertical" && (
             <Tip label="Reading direction (T)">
               <Button
                 variant="ghost"
                 size="sm"
                 aria-pressed={prefs.dir === "rtl"}
-                onClick={() => setPref("dir", prefs.dir === "ltr" ? "rtl" : "ltr")}
+                onClick={() => onLayout("dir", prefs.dir === "ltr" ? "rtl" : "ltr")}
               >
                 <ArrowsLeftRightIcon /> {prefs.dir.toUpperCase()}
               </Button>
@@ -162,7 +175,7 @@ export function Toolbar({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setPref("coverAlone", !prefs.coverAlone)}
+                onClick={() => onLayout("coverAlone", !prefs.coverAlone)}
               >
                 <SwapIcon /> Shift
               </Button>

@@ -10,6 +10,8 @@ import { imgUrl, thumbUrl } from "@/lib/img";
 import type { Gallery } from "@/lib/nh-schema";
 import { setPref, type Prefs } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import type { SetLayout } from "./toolbar";
 
 export type Panel = "settings" | "pages" | null;
 
@@ -33,8 +35,13 @@ export function SettingsPanel({
   total,
   open,
   onClose,
+  onLayout,
+  onUseForAll,
 }: {
   prefs: Prefs;
+  onLayout: SetLayout;
+  /** Makes this gallery's layout the default; absent when it already is. */
+  onUseForAll?: () => void;
   /** This gallery in other languages or uploads. */
   versions: React.ComponentProps<typeof Versions>["items"];
   page: number;
@@ -54,29 +61,35 @@ export function SettingsPanel({
           <Field label="Mode">
             <Choice
               k="mode"
+              onChange={(v) => onLayout("mode", v)}
               value={prefs.mode}
               options={[
                 ["vertical", "Vertical"],
                 ["single", "Single"],
                 ["double", "Double"],
+                ["guided", "Guided"],
               ]}
             />
           </Field>
-          <Field label="Fit">
-            <Choice
-              k="fit"
-              value={prefs.fit}
-              options={[
-                ["height", "Screen"],
-                ["width", "Width"],
-                ["original", "1:1"],
-              ]}
-            />
-          </Field>
+          {prefs.mode !== "guided" && (
+            <Field label="Fit">
+              <Choice
+                k="fit"
+                onChange={(v) => onLayout("fit", v)}
+                value={prefs.fit}
+                options={[
+                  ["height", "Screen"],
+                  ["width", "Width"],
+                  ["original", "1:1"],
+                ]}
+              />
+            </Field>
+          )}
           {paged && (
             <Field label="Direction">
               <Choice
                 k="dir"
+                onChange={(v) => onLayout("dir", v)}
                 value={prefs.dir}
                 options={[
                   ["ltr", "Left to right"],
@@ -87,9 +100,27 @@ export function SettingsPanel({
           )}
           {prefs.mode === "double" && (
             <Field label="Cover on its own">
-              <Choice k="coverAlone" value={prefs.coverAlone} options={ON_OFF} />
+              <Choice
+                k="coverAlone"
+                onChange={(v) => onLayout("coverAlone", v)}
+                value={prefs.coverAlone}
+                options={ON_OFF}
+              />
             </Field>
           )}
+          {prefs.mode === "guided" && (
+            <Field label="Whole page before its panels">
+              <Choice k="guidedWhole" value={prefs.guidedWhole} options={ON_OFF} />
+            </Field>
+          )}
+          {onUseForAll && (
+            <Button variant="outline" onClick={onUseForAll}>
+              Use this layout for all galleries
+            </Button>
+          )}
+          <Field label="Trim margins">
+            <Choice k="trim" value={prefs.trim} options={ON_OFF} />
+          </Field>
           {paged ? (
             <Field label="Tap edges to turn pages">
               <Choice k="tapZones" value={prefs.tapZones} options={ON_OFF} />
@@ -112,7 +143,9 @@ export function SettingsPanel({
           </Field>
           <Field
             label={
-              paged ? `Autoplay: ${prefs.autoSeconds}s a page` : `Autoplay: ${prefs.autoSpeed} px/s`
+              paged
+                ? `Autoplay: ${prefs.autoSeconds}s a ${prefs.mode === "guided" ? "panel" : "page"}`
+                : `Autoplay: ${prefs.autoSpeed} px/s`
             }
           >
             <SpeedDial paged={paged} prefs={prefs} />
