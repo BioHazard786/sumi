@@ -14,7 +14,9 @@ self.addEventListener("install", (e) => {
     (async () => {
       const c = await caches.open(ASSETS);
       // The server has no static shell URL (/_shell.html answers 404), so seed the fallback from "/".
-      await c.put(SHELL, await fetch("/"));
+      // Not when it's the login page (server/gate.ts): the first page after logging in fills it then.
+      const res = await fetch("/");
+      if (res.ok) await c.put(SHELL, res);
       await c.addAll(PRECACHE);
     })(),
   );
@@ -89,6 +91,7 @@ async function shell(req) {
       cache.put(SHELL, res.clone());
       return res;
     }
+    if (res.status === 401) return res; // the login page
   } catch {}
   return (await cache.match(req)) ?? (await cache.match(SHELL)) ?? Response.error();
 }

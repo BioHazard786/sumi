@@ -60,6 +60,7 @@ const config = defineConfig({
     // Elsewhere set NITRO_PRESET (node-server is the default, for a VPS or Docker).
     nitro({
       handlers: [
+        { route: "/**", middleware: true, handler: "./src/server/gate.ts" },
         { route: "/img/**", handler: "./src/server/img.ts" },
         { route: "/sync", method: "POST", handler: "./src/server/sync.ts" },
       ],

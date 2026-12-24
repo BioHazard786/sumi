@@ -12,6 +12,7 @@ const id = z.number().int().positive();
 
 export const getConfig = createServerFn({ method: "POST" }).handler(async () => ({
   hasServerKey: Boolean(process.env.NHENTAI_API_KEY),
+  locked: Boolean(process.env.SUMI_PASSWORD),
 }));
 
 export const cdnFn = createServerFn({ method: "POST" }).handler(() => cdnServers());

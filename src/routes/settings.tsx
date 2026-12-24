@@ -209,6 +209,19 @@ function Settings() {
         />
       </Row>
 
+      {config.data?.locked && (
+        <Row
+          label="Password"
+          hint="This Sumi asks for one. Logging out keeps the library in this browser."
+        >
+          <form method="post" action="/logout">
+            <Button type="submit" variant="outline">
+              Log out
+            </Button>
+          </form>
+        </Row>
+      )}
+
       <Row
         label="Sync devices"
         hint="Your lists, progress, blacklist and languages. Encrypted before they leave this browser."

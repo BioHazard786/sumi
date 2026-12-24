@@ -78,6 +78,7 @@ async function post(body: SyncBody): Promise<SyncReply> {
   }).catch(() => {
     throw new Error("Couldn't reach the server");
   });
+  if (res.status === 401) throw new Error(await res.text()); // server/gate.ts
   if (res.status === 503) throw new Error("Sync isn't set up on this server (see the README)");
   if (!res.ok) throw new Error(`Sync failed: the server answered ${res.status}`);
   return res.json();

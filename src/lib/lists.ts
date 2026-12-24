@@ -6,7 +6,8 @@ import type { ListItem, Page, Tag } from "./nh-schema";
 import { getConfig, setFavoriteFn } from "@/server/nh";
 
 let cfg: ReturnType<typeof getConfig> | undefined;
-const hasServerKey = () => (cfg ??= getConfig().catch(() => ({ hasServerKey: false })));
+const hasServerKey = () =>
+  (cfg ??= getConfig().catch(() => ({ hasServerKey: false, locked: false })));
 
 /** True when a server key or a browser key is available to talk to the nhentai account. */
 export const canSync = async () =>

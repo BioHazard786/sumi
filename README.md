@@ -38,6 +38,18 @@ Anonymous access works. For account favorites, set a key one of two ways:
 - **Server:** `NHENTAI_API_KEY=...` in the environment. The key never reaches the browser, and the Settings field is greyed out.
 - **Browser:** paste it in Settings. It is stored in this browser and sent with each request.
 
+## Password (optional)
+
+Set `SUMI_PASSWORD` on the server and everyone has to enter it, once per device: each visit renews the login. Leave it unset and Sumi is open to anyone with the link.
+
+| Target             | How                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| VPS / Docker       | `SUMI_PASSWORD=...` in `.env` next to `docker-compose.yml`, then `docker compose up -d`. |
+| Cloudflare Workers | `bunx wrangler secret put SUMI_PASSWORD`                                                 |
+| Vercel / Netlify   | Set `SUMI_PASSWORD` in the dashboard, then redeploy.                                     |
+
+Login attempts aren't limited, so use a long one (`openssl rand -base64 18`). It is shared: to shut one person out, change it, which logs everyone out. It protects the server only. A browser that used Sumi before keeps its own library, readable offline.
+
 ## Hosting
 
 One codebase, four targets. Nitro picks the preset on Vercel and Netlify, and `build:cf` sets Cloudflare's; elsewhere set `NITRO_PRESET`.
@@ -68,6 +80,7 @@ The sync link is the only key: whoever has it can read and change your library, 
 ```
 src/server/nh.ts        server functions: every nhentai call, validated with zod
 src/server/sync.ts      device sync: stores encrypted rows (sync-core.ts has the SQL)
+src/server/gate.ts      the optional password, in front of everything but static files
 src/server/img.ts       image proxy for PDF export and page scans (pages themselves load from nhentai's CDN)
 src/lib/db.ts           Dexie: favorites, later, progress, settings
 src/lib/sync.ts         encrypts changes, sends them and pulls the other devices'
@@ -94,5 +107,5 @@ Styling follows Koma: Bebas Neue / Space Mono, hard-edged boxes, halftone, with 
 - PDF export reads pages through the `/img` proxy. Vercel caps a function response at 4.5 MB, so a rare huge page image can fail there.
 - PDFs stream to disk only once the service worker controls the page (production, after the first load). Before that, and in Safari, the PDF is assembled in memory first.
 - Sync keeps the newest change to each row. Rate a gallery on one offline device and shelve it on another, and only the later change survives. Downloads, reader layout, the API key and the other settings stay on each device.
-- Anyone who can reach your server can store sync data on it. Put a public one behind access control.
+- Anyone who can reach your server can store sync data on it. Set a [password](#password-optional) on a public one.
 - IndexedDB can be evicted by the browser. Use Settings → Export now and then.
