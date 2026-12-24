@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { DirectionProvider } from "@base-ui/react/direction-provider";
+import { useState } from "react";
 import { useIsOffline } from "@/components/app/action-buttons";
 import { imgUrl, thumbUrl } from "@/lib/img";
 import {
@@ -23,6 +24,7 @@ import { FavButtonPlain } from "./fav";
 import { Tip } from "./tip";
 import type { Panel } from "./panels";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { panic, type Layout, type Prefs } from "@/lib/settings";
 import type { Gallery, ListItem } from "@/lib/nh-schema";
@@ -97,17 +99,6 @@ export function Toolbar({
   const offline = useIsOffline(id);
   // While the slider is dragged: the page under the thumb. Letting go is what turns to it.
   const [drag, setDrag] = useState<number | null>(null);
-  const slider = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    // React's onChange is the browser's `input`; the browser's `change` comes on release.
-    const el = slider.current!;
-    const drop = () => {
-      onSeek(Number(el.value));
-      setDrag(null);
-    };
-    el.addEventListener("change", drop);
-    return () => el.removeEventListener("change", drop);
-  });
   const total = pages.length;
   const along = (p: number) => (total > 1 ? ((p - 1) / (total - 1)) * 100 : 0);
   // RTL books read right to left, so the slider and the lines run that way too.
@@ -322,17 +313,22 @@ export function Toolbar({
             <figcaption className="py-1 tabular-nums">{drag}</figcaption>
           </figure>
         )}
-        <input
-          ref={slider}
-          type="range"
-          min={1}
-          max={total}
-          value={drag ?? page}
-          aria-label="Page"
-          dir={dir}
-          onChange={(e) => setDrag(Number(e.target.value))}
-          className="block w-full accent-[#ff69b4] max-md:h-11"
-        />
+        <DirectionProvider direction={dir}>
+          <Slider
+            dir={dir}
+            aria-label="Page"
+            min={1}
+            max={Math.max(2, total)}
+            disabled={total < 2}
+            value={[drag ?? page]}
+            onValueChange={(v) => setDrag([v].flat()[0]!)}
+            onValueCommitted={(v) => {
+              onSeek([v].flat()[0]!);
+              setDrag(null);
+            }}
+            className="*:h-8 max-md:*:h-11"
+          />
+        </DirectionProvider>
         <div className="flex justify-around md:hidden">
           {playButton}
           {pagesButton}
