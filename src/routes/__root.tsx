@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
@@ -15,9 +15,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "../components/ui/
 import { TooltipProvider } from "../components/ui/tooltip";
 import { BlurToggle } from "../components/app/blur-toggle";
 import { Toaster } from "../components/ui/toast";
-import { ensureServers, retryImages } from "../lib/img";
+import { retryImages } from "../lib/img";
 import { startSync } from "../lib/sync";
-import { cdnFn } from "../server/nh";
 
 import appCss from "../styles.css?url";
 
@@ -65,17 +64,6 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   ),
 });
 
-/**
- * Pages build image URLs from the CDN server list, so they wait for it on a first visit (later
- * visits render at once from the saved list). Not beforeLoad: in SPA mode the root match is
- * hydrated from the prerendered shell, so its beforeLoad never runs in the browser.
- */
-function CdnReady({ children }: { children: React.ReactNode }) {
-  const pending = typeof window === "undefined" ? undefined : ensureServers(() => cdnFn());
-  if (pending) use(pending);
-  return children;
-}
-
 function Shell() {
   useEffect(retryImages, []);
   useEffect(startSync, []);
@@ -102,9 +90,7 @@ function Shell() {
               </header>
               <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-10">
                 <Suspense>
-                  <CdnReady>
-                    <Outlet />
-                  </CdnReady>
+                  <Outlet />
                 </Suspense>
               </div>
               <footer className="relative mt-6 border-t-2 border-foreground px-4 py-4 font-meta text-xs text-muted-foreground md:px-8">

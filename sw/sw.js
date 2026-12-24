@@ -82,6 +82,8 @@ async function shell(req) {
       fetch(req),
       new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000)),
     ]);
+    // /g/1/read answers with a redirect to its page number, which is for the browser to follow.
+    if (res.type === "opaqueredirect") return res;
     if (res.ok) {
       cache.put(req, res.clone());
       cache.put(SHELL, res.clone());
