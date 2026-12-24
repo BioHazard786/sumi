@@ -1,8 +1,9 @@
 import { liveQuery } from "dexie";
-import type { SyncBody, SyncReply } from "@/server/sync-core";
+import type { LinkBody, LinkReply, SyncBody, SyncReply } from "@/server/sync-core";
 import { newId } from "./collections";
 import { db, isSynced, TABLES, type Change, type TableName } from "./db";
-import type { Gallery } from "./nh-schema";
+import type { Gallery, Tag } from "./nh-schema";
+import { setPref } from "./settings";
 
 // Device sync. Changes go to the outbox (lib/db.ts), from there encrypted to the server
 // (server/sync.ts), and the other devices pull them. For each row, the newest change wins.
@@ -12,10 +13,6 @@ const MAX_CHARS = 1_000_000; // of one push: hosts cap the request body
 
 /** Encryption is only available over HTTPS or on localhost. */
 export const syncAvailable = () => typeof crypto !== "undefined" && Boolean(crypto.subtle);
-
-/** Reads a sync link or a bare code. */
-export const parseCode = (text: string) =>
-  /(?:^|#sync=)([0-9a-f]{32})$/i.exec(text.trim())?.[1]!.toLowerCase() ?? null;
 
 /** `r` missing means the row was deleted. */
 type Payload = { t: TableName; k: unknown; r?: Record<string, unknown> };
@@ -49,14 +46,14 @@ async function open(code: string) {
     space: hex(await derive("space")),
     /** A plain gallery id would tell the server what is read. */
     hide: async (id: string) => hex(await subtle.sign("HMAC", mac, utf8(id))),
-    async lock(p: Payload) {
+    async lock(p: unknown) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = await subtle.encrypt({ name: "AES-GCM", iv }, aes, utf8(JSON.stringify(p)));
       let s = "";
       for (const x of [iv, new Uint8Array(data)]) for (const b of x) s += String.fromCharCode(b);
       return btoa(s);
     },
-    async unlock(v: string): Promise<Payload> {
+    async unlock<T = Payload>(v: string): Promise<T> {
       const b = Uint8Array.from(atob(v), (c) => c.charCodeAt(0));
       const data = await subtle.decrypt(
         { name: "AES-GCM", iv: b.subarray(0, 12) },
@@ -69,8 +66,8 @@ async function open(code: string) {
 }
 type Vault = Awaited<ReturnType<typeof open>>;
 
-async function post(body: SyncBody): Promise<SyncReply> {
-  const res = await fetch("/sync", {
+async function post<T = SyncReply>(body: SyncBody | LinkBody, path = "/sync"): Promise<T> {
+  const res = await fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -118,6 +115,13 @@ async function apply(vault: Vault, code: string, reply: SyncReply, skew: number,
       if (mine && onServer(mine.at, skew) > at) continue;
       const table = db.table(p.t);
       const have = await table.get(p.k as string);
+      // Just linked (0): both blacklists count, and the merged one goes back out.
+      if (p.k === "blacklist" && mine?.at === 0 && have && p.r) {
+        const tags = [...(p.r.value as Tag[]), ...(have.value as Tag[])];
+        const value = [...new Map(tags.map((x) => [x.id, x])).values()];
+        await table.put({ ...p.r, value });
+        continue;
+      }
       if (p.r) await table.put(incoming(p.t, p.r, have));
       else if (have) {
         await table.delete(p.k as string);
@@ -228,25 +232,90 @@ export async function link(code = newId(16)) {
     }
     await db.sync.put({ id: "main", code, seq: 0 });
   });
+  await setPref("autoSync", true);
   await syncNow();
 }
 
-/** This device keeps its data and stops sharing it. */
-export const unlink = () => db.sync.delete("main");
+/** This device keeps its data and stops sharing it, also after a restart. */
+export async function unlink() {
+  await setPref("autoSync", false);
+  await db.sync.delete("main");
+}
+
+const askLink = async (body: LinkBody) => (await post<LinkReply>(body, "/sync/link")).v;
+
+/** The one code of a server with a password; null on an open server. */
+export const sharedCode = () => askLink({ do: "shared" });
+
+/** Links this device to the shared library, unless it was told not to. True once that is settled. */
+export async function join() {
+  if (!syncAvailable()) return true;
+  // One tab at a time. Not the lock of syncNow, which link() takes itself.
+  return navigator.locks.request("sumi-join", async () => {
+    if ((await db.settings.get("autoSync"))?.value === false) return true;
+    try {
+      const code = await sharedCode();
+      if (code && (await db.sync.get("main"))?.code !== code) await link(code);
+      return true;
+    } catch {
+      return false; // offline, or logged out: the next sync asks again
+    }
+  });
+}
+
+// What people type: Crockford's 32, so a random byte maps evenly and O, I and L can be read as 0 and 1.
+const LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const readCode = (text: string) =>
+  text.toUpperCase().replace(/[\s-]/g, "").replaceAll("O", "0").replace(/[IL]/g, "1");
+export const isCode = (text: string) => /^[0-9A-HJKMNP-TV-Z]{8}$/.test(readCode(text));
+
+/** The short code, made slow to guess: the server holds what it locks for ten minutes. */
+async function offerVault(short: string) {
+  const { subtle } = crypto;
+  const base = await subtle.importKey("raw", utf8(short), "PBKDF2", false, ["deriveBits"]);
+  const bits = await subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: utf8("sumi-sync offer"), iterations: 600_000 },
+    base,
+    256,
+  );
+  return open(hex(bits));
+}
+
+/** A code for one other device, good for ten minutes. Starts syncing if this one doesn't yet. */
+export async function offerCode() {
+  if (!(await db.sync.get("main"))) await link();
+  const { code } = (await db.sync.get("main"))!;
+  const short = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => LETTERS[b % 32]).join("");
+  const vault = await offerVault(short);
+  await askLink({ do: "offer", k: vault.space, v: await vault.lock(code) });
+  return `${short.slice(0, 4)}-${short.slice(4)}`;
+}
+
+/** Links this device with the code another one shows. */
+export async function takeCode(text: string) {
+  const vault = await offerVault(readCode(text));
+  const v = await askLink({ do: "take", k: vault.space });
+  if (!v) throw new Error("That code is wrong, used or older than ten minutes");
+  await link(await vault.unlock<string>(v));
+}
 
 /** Syncs when the app opens, comes back or goes away, and shortly after a change. */
 export function startSync() {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const now = () => void syncNow();
+  let settled = false;
+  const now = async () => {
+    settled ||= await join();
+    await syncNow();
+  };
   // At most every 5 s, counted from the first change: turning pages steadily must not hold it up.
   const sub = liveQuery(() => db.outbox.count()).subscribe((n) => {
     if (n)
       timer ??= setTimeout(() => {
         timer = undefined;
-        now();
+        void now();
       }, 5000);
   });
-  now();
+  void now();
   document.addEventListener("visibilitychange", now);
   addEventListener("online", now);
   return () => {

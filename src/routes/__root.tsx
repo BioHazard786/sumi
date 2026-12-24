@@ -76,7 +76,8 @@ function Shell() {
             <Rail />
             {/* min-w-0: without it long rows stretch the canvas past the viewport. */}
             {/* Sakuga effect layers reach past their element by design; clip them, not the page. */}
-            <SidebarInset className="min-w-0 overflow-x-clip">
+            {/* Safe areas: the notch of a phone held sideways. */}
+            <SidebarInset className="min-w-0 overflow-x-clip pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
               <AnnouncementStrip />
               <header className="sticky top-0 z-20 flex items-center gap-3 border-b-2 border-foreground bg-background px-4 py-2 md:px-8">
                 <SidebarTrigger className="md:hidden" />

@@ -30,6 +30,24 @@ export const slideOf = (slides: Page[][], n: number) =>
     slides.findIndex((s) => s.some((p) => p.number === n)),
   );
 
+type Size = { width: number; height: number };
+
+/** How large a slide's pages are side by side, all at one height, before zoom. */
+export function spreadSize(
+  pages: readonly Size[],
+  view: Size,
+  fit: "width" | "height" | "original",
+): Size {
+  const ratio = pages.reduce((sum, p) => sum + p.width / p.height, 0);
+  const height =
+    fit === "original"
+      ? Math.max(...pages.map((p) => p.height))
+      : fit === "width"
+        ? view.width / ratio
+        : Math.min(view.height, view.width / ratio);
+  return { width: height * ratio, height };
+}
+
 /**
  * Vertical strip: index of the page being read, the first one reaching past the top of the screen.
  * Once the strip's end is on screen that is the last page, however short it is: on a phone a page

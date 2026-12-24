@@ -1,16 +1,16 @@
 import type { Page } from "./nh-schema";
-import { scanPage, type Scan } from "./scan";
+import { scanPage, type Rect } from "./scan";
 
 let worker: Worker | null | undefined;
 let last = 0;
 const waiting = new Map<
   number,
-  { page: Page; done: (s: Scan | null | Promise<Scan | null>) => void }
+  { page: Page; done: (s: Rect | null | Promise<Rect | null>) => void }
 >();
 
 function start() {
   const w = new Worker(new URL("./scan.worker.ts", import.meta.url), { type: "module" });
-  w.onmessage = (e: MessageEvent<{ id: number; scan: Scan | null }>) => {
+  w.onmessage = (e: MessageEvent<{ id: number; scan: Rect | null }>) => {
     waiting.get(e.data.id)?.done(e.data.scan);
     waiting.delete(e.data.id);
   };
@@ -28,7 +28,7 @@ export function scanAside(page: Page) {
   if (worker === undefined) worker = start();
   if (!worker) return scanPage(page);
   const id = ++last;
-  return new Promise<Scan | null>((done) => {
+  return new Promise<Rect | null>((done) => {
     waiting.set(id, { page, done });
     worker!.postMessage({ id, page });
   });

@@ -14,7 +14,7 @@ import { galleryFn } from "@/server/nh";
 const SHARDS = 8;
 const isOfflineCache = (name: string) => name.startsWith("sumi-offline"); // also the old single cache
 
-/** The cover, the full pages, and the page thumbnails that margins and panels are found on. */
+/** The cover, the full pages, and the page thumbnails that margins are found on. */
 const filesFor = (g: Gallery) => [
   { key: offlineUrl("t", g.thumbnail.path), url: thumbUrl(g.thumbnail.path) },
   ...g.pages.map((p) => ({ key: offlineUrl("i", p.path), url: imgUrl(p.path) })),

@@ -66,7 +66,7 @@ function Splash({
   const fmt = useFormatForDisplay();
   const title = current && itemTitle(current.item, titleLang);
   return (
-    <section className="relative isolate mb-20 grid auto-rows-fr pt-6 md:mb-24 md:pt-10 md:grid-cols-2">
+    <section className="relative isolate mb-20 grid grid-cols-1 auto-rows-fr pt-6 md:mb-24 md:pt-10 md:grid-cols-2">
       {/* Peeks out under the panels: what you read last, or stock beats to begin with. */}
       <MangaPanel
         art="beats"
@@ -109,7 +109,10 @@ function Splash({
           <>
             <div className="mt-4 mr-[42%] min-w-0 border-2 border-foreground bg-background p-3 md:mr-[44%]">
               <h2 className="font-comic text-base tracking-wide">Continue reading</h2>
-              <p className="line-clamp-3 font-display text-2xl leading-[0.95]" title={title}>
+              <p
+                className="line-clamp-3 font-display text-2xl leading-[0.95] wrap-anywhere"
+                title={title}
+              >
                 {title}
               </p>
               <p className="mt-1 mb-3 font-meta text-xs text-muted-foreground">

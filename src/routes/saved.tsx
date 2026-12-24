@@ -44,7 +44,7 @@ function Saved() {
                 size="icon-sm"
                 aria-label={`Remove saved page ${b.page}`}
                 onClick={() => db.bookmarks.delete([b.id, b.page])}
-                className="absolute top-2 right-2 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                className="absolute top-2 right-2 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
               >
                 <TrashIcon />
               </Button>

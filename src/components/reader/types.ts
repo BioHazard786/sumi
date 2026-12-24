@@ -15,8 +15,8 @@ export type Ctl = {
    * modes scroll a page taller than the screen first, then turn the page.
    */
   scrollBy(px: number, smooth?: boolean): void;
-  /** Vertical only: zooms by a factor; 0 goes back to the full strip. */
-  zoom?(by: number): void;
+  /** Zooms by a factor; 0 goes back to the original size. */
+  zoom(by: number): void;
 };
 
 export type ReaderProps = {
@@ -26,10 +26,12 @@ export type ReaderProps = {
   page: number;
   onPage: (page: number) => void;
   ctl: RefObject<Ctl | null>;
-  /** Centre tap: show or hide the toolbar. */
+  /** A tap that turns no page: show or hide the toolbar. */
   onTap: () => void;
-  /** Guided only: moved past the last panel. */
+  /** Nothing left to turn or scroll to. */
   onEnd: () => void;
+  /** Paged only: the page was pulled down. */
+  onExit: () => void;
   scans: Scans;
   /** Shown after the last page. */
   end: ReactNode;

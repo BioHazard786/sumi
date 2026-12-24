@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  collectionCover,
   createCollection,
   decode,
   editEntries,
@@ -9,6 +10,7 @@ import {
   MAX_ENTRIES,
   move,
   place,
+  setCollectionCover,
 } from "./collections";
 import { db, exportAll, importAll, type Entry, type Role } from "./db";
 
@@ -115,4 +117,19 @@ test("stored, edited, capped, and part of a backup", async () => {
   await db.collections.clear();
   await importAll(json);
   expect(await db.collections.get(id)).toMatchObject({ name: "Mori", entries: [e(1), e(2), e(3)] });
+});
+
+test("a picked cover stays through edits, and gives way to the first when it leaves", async () => {
+  const id = await createCollection("Mori", [e(1), e(2), e(3)]);
+  const get = async () => (await db.collections.get(id))!;
+  expect(collectionCover(await get())?.id).toBe(1);
+  const { updatedAt } = await get();
+  await Bun.sleep(2);
+  await setCollectionCover(id, 3);
+  expect((await get()).updatedAt).toBe(updatedAt);
+  await editEntries(id, (l) => move(l, 0, 1));
+  expect(collectionCover(await get())?.id).toBe(3);
+  await editEntries(id, (l) => l.filter((x) => x.item.id !== 3));
+  expect(collectionCover(await get())?.id).toBe(2);
+  await db.collections.clear();
 });

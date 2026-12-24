@@ -1,5 +1,5 @@
 import { toast } from "@/components/ui/toast";
-import { db, isFinished, mergeFavs, type Fav } from "./db";
+import { db, isFinished, mergeFavs, type Fav, type Mark } from "./db";
 import { accountFavorites } from "./queries";
 import { getApiKey, type Layout } from "./settings";
 import type { ListItem, Page, Tag } from "./nh-schema";
@@ -120,14 +120,46 @@ export async function toggleBlacklist(tag: Tag) {
   return !had;
 }
 
+/** Cover picks only count for shelves the gallery is on. */
+const keepCovers = (covers: Mark["covers"], shelves: string[]) =>
+  covers && Object.fromEntries(Object.entries(covers).filter(([s]) => shelves.includes(s)));
+
 /** A mark with no rating and no shelves is deleted, so the table only holds real marks. */
 async function editMark(item: ListItem, f: (m: { rating: number; shelves: string[] }) => void) {
-  const cur = (await db.marks.get(item.id)) ?? { rating: 0, shelves: [] as string[] };
+  const cur: Partial<Mark> & Pick<Mark, "rating" | "shelves"> = (await db.marks.get(item.id)) ?? {
+    rating: 0,
+    shelves: [],
+  };
   const next = { rating: cur.rating, shelves: [...cur.shelves] };
   f(next);
   if (!next.rating && !next.shelves.length) await db.marks.delete(item.id);
-  else await db.marks.put({ id: item.id, item, ...next, updatedAt: Date.now() });
+  else {
+    const covers = keepCovers(cur.covers, next.shelves);
+    await db.marks.put({
+      id: item.id,
+      item,
+      ...next,
+      ...(covers && { covers }),
+      updatedAt: Date.now(),
+    });
+  }
 }
+
+/** Makes a gallery the cover of a shelf it is on. Not an edit, so the shelf keeps its order. */
+export const setShelfCover = (id: number, shelf: string) =>
+  db.marks
+    .where("id")
+    .equals(id)
+    .modify((m) => {
+      if (m.shelves.includes(shelf)) m.covers = { ...m.covers, [shelf]: Date.now() };
+    });
+
+/** The gallery picked last as this shelf's cover, else the first one. */
+export const shelfCover = (shelf: string, items: readonly Mark[]) =>
+  items.reduce<Mark | undefined>(
+    (best, m) => (best && (m.covers?.[shelf] ?? 0) <= (best.covers?.[shelf] ?? 0) ? best : m),
+    undefined,
+  );
 
 export const setRating = (item: ListItem, rating: number) =>
   editMark(item, (m) => void (m.rating = rating));
@@ -146,6 +178,9 @@ export const renameShelf = (from: string, to: string) =>
     .equals(from)
     .modify((m) => {
       m.shelves = [...new Set(m.shelves.map((s) => (s === from ? to : s)))];
+      const at = m.covers?.[from];
+      if (at) m.covers = { ...m.covers, [to]: Math.max(at, m.covers?.[to] ?? 0) };
+      if (m.covers) m.covers = keepCovers(m.covers, m.shelves);
     });
 
 /** Takes the shelf off every gallery; galleries left with no rating and no shelf lose their mark. */
@@ -155,6 +190,7 @@ export async function deleteShelf(name: string) {
     .equals(name)
     .modify((m) => {
       m.shelves = m.shelves.filter((s) => s !== name);
+      if (m.covers) m.covers = keepCovers(m.covers, m.shelves);
     });
   await db.marks.filter((m) => !m.rating && !m.shelves.length).delete();
 }

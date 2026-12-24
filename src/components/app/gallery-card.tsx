@@ -3,7 +3,7 @@ import { DownloadSimpleIcon, HeartIcon, StarIcon, XIcon } from "@phosphor-icons/
 import { thumbUrl } from "@/lib/img";
 import { byline, itemLanguage, itemPart, itemTitle, type ListItem } from "@/lib/nh-schema";
 import { blurClass, usePrefs } from "@/lib/settings";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -117,7 +117,7 @@ export function GalleryCard({
           params={{ id: item.id }}
           tabIndex={-1}
           title={title}
-          className="line-clamp-2 font-display text-lg leading-[0.95] tracking-wide hover:underline"
+          className="line-clamp-2 font-display text-lg leading-[0.95] tracking-wide wrap-anywhere hover:underline"
         >
           {title}
         </Link>
@@ -128,11 +128,11 @@ export function GalleryCard({
           </p>
         )}
         {reason && <p className="line-clamp-2 font-meta text-xs">{reason}</p>}
-        <div className="mt-auto flex items-center gap-2 font-meta text-xs text-muted-foreground">
+        <div className="mt-auto flex flex-wrap items-center gap-2 font-meta text-xs text-muted-foreground">
           <span>{item.num_pages}p</span>
           {item.num_favorites > 0 && (
             <span className="inline-flex items-center gap-0.5">
-              <HeartIcon className="size-3" /> {item.num_favorites.toLocaleString()}
+              <HeartIcon className="size-3" /> {formatCount(item.num_favorites)}
             </span>
           )}
           {!!rating && (
@@ -143,7 +143,8 @@ export function GalleryCard({
               <StarIcon weight="fill" className="size-3" /> {rating}
             </span>
           )}
-          <div className="ml-auto flex gap-1">
+          {/* Phones: a row of their own, as wide as the card. */}
+          <div className="ml-auto flex gap-1 max-sm:w-full max-sm:gap-2 max-sm:[&_sakuga-button]:flex-1 max-sm:[&_sakuga-button::part(button)]:h-9 max-sm:[&_sakuga-button::part(button)]:w-full">
             <FavButton item={item} title={title} />
             <LaterButton item={item} title={title} />
           </div>

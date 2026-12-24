@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { imgUrl, thumbUrl } from "@/lib/img";
 import type { Gallery } from "@/lib/nh-schema";
 import { setPref, type Prefs } from "@/lib/settings";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { SetLayout } from "./toolbar";
@@ -50,13 +51,20 @@ export function SettingsPanel({
   onClose: () => void;
 }) {
   const paged = prefs.mode !== "vertical";
+  const mobile = useIsMobile();
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="overflow-y-auto">
+      <SheetContent side={mobile ? "bottom" : "right"} className="gap-0 max-md:max-h-[85dvh]">
         <SheetHeader>
           <SheetTitle className="font-display text-3xl">Reader</SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col gap-5 px-4 pb-6">
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+            // Every row fills the width in equal parts, so none can be wider than the screen.
+            "[&_[data-slot=toggle-group-item]]:min-w-0 [&_[data-slot=toggle-group-item]]:flex-1 max-md:[&_[data-slot=toggle-group-item]]:h-11 [&_[data-slot=toggle-group]]:w-full",
+          )}
+        >
           <Versions items={versions} reading={{ page, total }} />
           <Field label="Mode">
             <Choice
@@ -67,24 +75,21 @@ export function SettingsPanel({
                 ["vertical", "Vertical"],
                 ["single", "Single"],
                 ["double", "Double"],
-                ["guided", "Guided"],
               ]}
             />
           </Field>
-          {prefs.mode !== "guided" && (
-            <Field label="Fit">
-              <Choice
-                k="fit"
-                onChange={(v) => onLayout("fit", v)}
-                value={prefs.fit}
-                options={[
-                  ["height", "Screen"],
-                  ["width", "Width"],
-                  ["original", "1:1"],
-                ]}
-              />
-            </Field>
-          )}
+          <Field label="Fit">
+            <Choice
+              k="fit"
+              onChange={(v) => onLayout("fit", v)}
+              value={prefs.fit}
+              options={[
+                ["height", "Screen"],
+                ["width", "Width"],
+                ["original", "1:1"],
+              ]}
+            />
+          </Field>
           {paged && (
             <Field label="Direction">
               <Choice
@@ -106,11 +111,6 @@ export function SettingsPanel({
                 value={prefs.coverAlone}
                 options={ON_OFF}
               />
-            </Field>
-          )}
-          {prefs.mode === "guided" && (
-            <Field label="Whole page before its panels">
-              <Choice k="guidedWhole" value={prefs.guidedWhole} options={ON_OFF} />
             </Field>
           )}
           {onUseForAll && (
@@ -143,9 +143,7 @@ export function SettingsPanel({
           </Field>
           <Field
             label={
-              paged
-                ? `Autoplay: ${prefs.autoSeconds}s a ${prefs.mode === "guided" ? "panel" : "page"}`
-                : `Autoplay: ${prefs.autoSpeed} px/s`
+              paged ? `Autoplay: ${prefs.autoSeconds}s a page` : `Autoplay: ${prefs.autoSpeed} px/s`
             }
           >
             <SpeedDial paged={paged} prefs={prefs} />

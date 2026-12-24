@@ -48,3 +48,51 @@ export async function exchange(
   const page = (await db.prepare(PULL).all(space, since)) as SyncReply["rows"];
   return { now, rows: page.map(({ at, seq, v }) => ({ at, seq, v })) };
 }
+
+// Linking devices. Either the server hands out one code for everybody behind its password, or a
+// device leaves its own here for another to pick up, locked with the short code people type.
+export const LinkBody = z.discriminatedUnion("do", [
+  z.object({ do: z.literal("shared") }),
+  z.object({
+    do: z.literal("offer"),
+    k: z.string().regex(/^[0-9a-f]{32}$/),
+    v: z.string().max(1000),
+  }),
+  z.object({ do: z.literal("take"), k: z.string().regex(/^[0-9a-f]{32}$/) }),
+]);
+export type LinkBody = z.infer<typeof LinkBody>;
+/** `shared`: the sync code. `take`: the locked offer. Null when there is none. */
+export type LinkReply = { v: string | null };
+
+export const OFFER_MS = 10 * 60_000;
+
+/** `locked`: this server has a password, so whoever gets here may share one library. */
+export async function linkUp(
+  db: Pick<Database, "exec" | "prepare">,
+  body: LinkBody,
+  locked: boolean,
+): Promise<LinkReply> {
+  // Without a password anyone could read the shared library.
+  if (body.do === "shared" && !locked) return { v: null };
+  await db.exec(
+    "CREATE TABLE IF NOT EXISTS sync_link (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)",
+  );
+  const now = Date.now();
+  const read = async (sql: string, ...params: (string | number)[]) => {
+    const [row] = (await db.prepare(sql).all(...params)) as { v: string }[];
+    return { v: row?.v ?? null };
+  };
+  if (body.do === "shared") {
+    // "shared" is no hex id, so `take` can't reach it.
+    await db
+      .prepare("INSERT OR IGNORE INTO sync_link (k, v, at) VALUES ('shared', ?, ?)")
+      .run(crypto.randomUUID().replaceAll("-", ""), now);
+    return read("SELECT v FROM sync_link WHERE k = 'shared'");
+  }
+  await db.prepare("DELETE FROM sync_link WHERE k <> 'shared' AND at <= ?").run(now - OFFER_MS);
+  if (body.do === "take") return read("DELETE FROM sync_link WHERE k = ? RETURNING v", body.k);
+  await db
+    .prepare("INSERT OR REPLACE INTO sync_link (k, v, at) VALUES (?, ?, ?)")
+    .run(body.k, body.v, now);
+  return { v: null };
+}

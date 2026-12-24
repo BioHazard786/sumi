@@ -7,6 +7,7 @@ import {
   ArrowUpIcon,
   BookOpenIcon,
   CopyIcon,
+  ImageIcon,
   PlusIcon,
   ShareNetworkIcon,
   TrashIcon,
@@ -15,6 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import {
+  collectionCover,
   createCollection,
   decode,
   deleteCollection,
@@ -26,6 +28,7 @@ import {
   place,
   ROLE_LIST,
   ROLES,
+  setCollectionCover,
 } from "@/lib/collections";
 import { db, isFinished, type Collection, type Role } from "@/lib/db";
 import { thumbUrl } from "@/lib/img";
@@ -37,7 +40,7 @@ import { cn } from "@/lib/utils";
 import { groupWorks } from "@/lib/works";
 import { useCollections } from "@/components/app/collections";
 import { EmptyState, gridClass, useWorkProgress } from "@/components/app/gallery-grid";
-import { StackTile, tileClass } from "@/components/app/stack-tile";
+import { CoverPicker, StackTile, tileClass } from "@/components/app/stack-tile";
 import { GalleryRow } from "@/components/app/versions";
 import { Button } from "@/components/ui/button";
 import {
@@ -110,7 +113,11 @@ function Overview({ all }: { all: readonly Collection[] }) {
           {all.map((c) => (
             <li key={c.id}>
               <Link to="/collections" search={{ c: c.id }} className={tileClass}>
-                <StackTile name={c.name} items={c.entries.map((e) => e.item)} />
+                <StackTile
+                  name={c.name}
+                  items={c.entries.map((e) => e.item)}
+                  cover={collectionCover(c)}
+                />
               </Link>
             </li>
           ))}
@@ -129,6 +136,7 @@ function Detail({ c }: { c: Collection }) {
   const progressOf = useWorkProgress();
   const [name, setName] = useState(c.name);
   const [sharing, setSharing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const next = c.entries.find(
     (e) => e.role !== "alternate" && !progressOf(e.item).some(isFinished),
   );
@@ -181,6 +189,11 @@ function Detail({ c }: { c: Collection }) {
           >
             <ShareNetworkIcon /> Share
           </Button>
+          {c.entries.length > 1 && (
+            <Button variant="outline" className="h-11" onClick={() => setPicking(true)}>
+              <ImageIcon /> Cover
+            </Button>
+          )}
           <Button
             variant="outline"
             className="h-11"
@@ -261,6 +274,14 @@ function Detail({ c }: { c: Collection }) {
       </ol>
 
       <AddGallery c={c} />
+      <CoverPicker
+        name={c.name}
+        items={c.entries.map((e) => e.item)}
+        cover={collectionCover(c)?.id}
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={(id) => setCollectionCover(c.id, id)}
+      />
       <ShareDialog c={c} open={sharing} onOpenChange={setSharing} />
     </div>
   );
@@ -444,7 +465,7 @@ function ShareDialog({
           value={url}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Share link"
-          className="h-11 border-foreground font-meta text-xs"
+          className="h-11 border-foreground font-meta md:text-xs"
         />
         <div className="flex gap-2">
           <Button

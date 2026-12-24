@@ -1,4 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { useIsOffline } from "@/components/app/action-buttons";
+import { imgUrl, thumbUrl } from "@/lib/img";
 import {
   ArrowLeftIcon,
   ArrowsLeftRightIcon,
@@ -6,9 +9,10 @@ import {
   BookmarkSimpleIcon,
   CornersOutIcon,
   EyeSlashIcon,
+  LightbulbIcon,
+  MoonIcon,
   SwapIcon,
   FileIcon,
-  FrameCornersIcon,
   PauseIcon,
   PlayIcon,
   RowsIcon,
@@ -21,16 +25,18 @@ import type { Panel } from "./panels";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { panic, type Layout, type Prefs } from "@/lib/settings";
-import type { ListItem } from "@/lib/nh-schema";
+import type { Gallery, ListItem } from "@/lib/nh-schema";
 import { cn } from "@/lib/utils";
 
 /** Changes how this gallery is read. */
 export type SetLayout = <K extends keyof Layout>(key: K, value: Layout[K]) => void;
 
-export const toggleFullscreen = () =>
-  document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
+// iPhones have no fullscreen for pages.
+const canFullscreen = () => typeof document !== "undefined" && document.fullscreenEnabled;
+export const toggleFullscreen = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (canFullscreen()) document.documentElement.requestFullscreen();
+};
 
 // The chrome is dark, and the light theme's pressed toggle is black: pressed goes white here.
 const onDark =
@@ -45,19 +51,22 @@ const release = (e: React.PointerEvent<HTMLElement>) => {
 
 const bar = (visible: boolean) =>
   cn(
-    "absolute inset-x-0 z-10 bg-black/85 text-white transition-opacity",
+    "absolute inset-x-0 z-10 bg-black/85 px-[max(0.75rem,env(safe-area-inset-left))] text-white transition-opacity max-md:[&_[data-slot=button]]:size-11",
     !visible && "pointer-events-none opacity-0",
   );
 
 export function Toolbar({
   visible,
+  lightsOff,
+  onLights,
   id,
   title,
   item,
   prefs,
   page,
-  total,
+  pages,
   playing,
+  running,
   onSeek,
   onPlay,
   onPanel,
@@ -66,13 +75,18 @@ export function Toolbar({
   onLayout,
 }: {
   visible: boolean;
+  /** No controls but the button that ends it; the page count and progress line stay. */
+  lightsOff: boolean;
+  onLights: () => void;
   id: number;
   title: string;
   item: ListItem;
   prefs: Prefs;
   page: number;
-  total: number;
+  pages: Gallery["pages"];
   playing: boolean;
+  /** Playing, and not held up by an open panel. */
+  running: boolean;
   onSeek: (p: number) => void;
   onPlay: () => void;
   onPanel: (p: Panel) => void;
@@ -80,10 +94,93 @@ export function Toolbar({
   onBookmark: (el: Element) => void;
   onLayout: SetLayout;
 }) {
+  const offline = useIsOffline(id);
+  // While the slider is dragged: the page under the thumb. Letting go is what turns to it.
+  const [drag, setDrag] = useState<number | null>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // React's onChange is the browser's `input`; the browser's `change` comes on release.
+    const el = slider.current!;
+    const drop = () => {
+      onSeek(Number(el.value));
+      setDrag(null);
+    };
+    el.addEventListener("change", drop);
+    return () => el.removeEventListener("change", drop);
+  });
+  const total = pages.length;
+  const along = (p: number) => (total > 1 ? ((p - 1) / (total - 1)) * 100 : 0);
+  // RTL books read right to left, so the slider and the lines run that way too.
+  const dir = prefs.mode !== "vertical" ? prefs.dir : "ltr";
+  const playButton = (
+    <Tip label={playing ? "Pause autoplay (P)" : "Autoplay (P)"}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={playing ? "Pause autoplay" : "Autoplay"}
+        aria-pressed={playing}
+        onClick={onPlay}
+        className={cn(playing && "text-primary")}
+      >
+        {playing ? <PauseIcon weight="fill" /> : <PlayIcon />}
+      </Button>
+    </Tip>
+  );
+  const pagesButton = (
+    <Tip label="All pages (O)">
+      <Button variant="ghost" size="icon" aria-label="All pages" onClick={() => onPanel("pages")}>
+        <SquaresFourIcon />
+      </Button>
+    </Tip>
+  );
+  const settingsButton = (
+    <Tip label="Reader settings (S)">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Reader settings"
+        onClick={() => onPanel("settings")}
+      >
+        <SlidersHorizontalIcon />
+      </Button>
+    </Tip>
+  );
+  const saveButton = (
+    <Tip label={bookmarked ? "Unsave this page (Shift+B)" : "Save this page (Shift+B)"}>
+      <Button
+        data-bookmark
+        variant="ghost"
+        size="icon"
+        aria-label={bookmarked ? `Unsave page ${page}` : `Save page ${page}`}
+        aria-pressed={bookmarked}
+        onClick={(e) => onBookmark(e.currentTarget)}
+        className={cn(bookmarked && "text-primary")}
+      >
+        <BookmarkSimpleIcon weight={bookmarked ? "fill" : "regular"} />
+      </Button>
+    </Tip>
+  );
+  const lightsButton = (
+    <Tip label="Lights off (L)">
+      <Button variant="ghost" size="icon" aria-label="Lights off" onClick={onLights}>
+        <MoonIcon />
+      </Button>
+    </Tip>
+  );
+  const panicButton = (
+    <Tip label="Hide Sumi now (Shift+Esc)">
+      <Button variant="ghost" size="icon" aria-label="Hide Sumi now" onClick={panic}>
+        <EyeSlashIcon />
+      </Button>
+    </Tip>
+  );
   return (
     <>
       <div
-        className={cn(bar(visible), "top-0 flex flex-col gap-2 px-3 py-2")}
+        className={cn(
+          bar(visible),
+          "top-0 flex flex-col gap-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 max-md:pb-1",
+        )}
         onClick={(e) => e.stopPropagation()}
         onPointerUp={release}
       >
@@ -103,8 +200,12 @@ export function Toolbar({
           <span className="font-meta text-xs tabular-nums">
             {page} / {total}
           </span>
+          <div className="flex md:hidden">
+            <FavButtonPlain item={item} title={title} />
+            {settingsButton}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:hidden">
           <ToggleGroup
             variant="outline"
             spacing={0}
@@ -127,37 +228,30 @@ export function Toolbar({
                 <BookOpenIcon />
               </ToggleGroupItem>
             </Tip>
-            <Tip label="Guided panels (M)">
-              <ToggleGroupItem className={onDark} value="guided" aria-label="Guided panels">
-                <FrameCornersIcon />
+          </ToggleGroup>
+          <ToggleGroup
+            variant="outline"
+            spacing={0}
+            aria-label="Fit"
+            value={[prefs.fit]}
+            onValueChange={([f]) => f && onLayout("fit", f as Prefs["fit"])}
+          >
+            <Tip label="Fit to screen (Z)">
+              <ToggleGroupItem className={onDark} value="height">
+                Fit
+              </ToggleGroupItem>
+            </Tip>
+            <Tip label="Fit width (Z)">
+              <ToggleGroupItem className={onDark} value="width">
+                Width
+              </ToggleGroupItem>
+            </Tip>
+            <Tip label="Original size (Z)">
+              <ToggleGroupItem className={onDark} value="original">
+                1:1
               </ToggleGroupItem>
             </Tip>
           </ToggleGroup>
-          {prefs.mode !== "guided" && (
-            <ToggleGroup
-              variant="outline"
-              spacing={0}
-              aria-label="Fit"
-              value={[prefs.fit]}
-              onValueChange={([f]) => f && onLayout("fit", f as Prefs["fit"])}
-            >
-              <Tip label="Fit to screen (Z)">
-                <ToggleGroupItem className={onDark} value="height">
-                  Fit
-                </ToggleGroupItem>
-              </Tip>
-              <Tip label="Fit width (Z)">
-                <ToggleGroupItem className={onDark} value="width">
-                  Width
-                </ToggleGroupItem>
-              </Tip>
-              <Tip label="Original size (Z)">
-                <ToggleGroupItem className={onDark} value="original">
-                  1:1
-                </ToggleGroupItem>
-              </Tip>
-            </ToggleGroup>
-          )}
           {prefs.mode !== "vertical" && (
             <Tip label="Reading direction (T)">
               <Button
@@ -182,88 +276,119 @@ export function Toolbar({
             </Tip>
           )}
           <div className="ml-auto flex items-center gap-1">
-            <Tip label={playing ? "Pause autoplay (P)" : "Autoplay (P)"}>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={playing ? "Pause autoplay" : "Autoplay"}
-                aria-pressed={playing}
-                onClick={onPlay}
-                className={cn(playing && "text-primary")}
-              >
-                {playing ? <PauseIcon weight="fill" /> : <PlayIcon />}
-              </Button>
-            </Tip>
-            <Tip label="All pages (O)">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="All pages"
-                onClick={() => onPanel("pages")}
-              >
-                <SquaresFourIcon />
-              </Button>
-            </Tip>
-            <Tip label="Reader settings (S)">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Reader settings"
-                onClick={() => onPanel("settings")}
-              >
-                <SlidersHorizontalIcon />
-              </Button>
-            </Tip>
-            <Tip label={bookmarked ? "Unsave this page (Shift+B)" : "Save this page (Shift+B)"}>
-              <Button
-                data-bookmark
-                variant="ghost"
-                size="icon"
-                aria-label={bookmarked ? `Unsave page ${page}` : `Save page ${page}`}
-                aria-pressed={bookmarked}
-                onClick={(e) => onBookmark(e.currentTarget)}
-                className={cn(bookmarked && "text-primary")}
-              >
-                <BookmarkSimpleIcon weight={bookmarked ? "fill" : "regular"} />
-              </Button>
-            </Tip>
+            {playButton}
+            {pagesButton}
+            {lightsButton}
+            {settingsButton}
+            {saveButton}
             <FavButtonPlain item={item} title={title} />
-            <Tip label="Fullscreen (F)">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Fullscreen"
-                onClick={toggleFullscreen}
-              >
-                <CornersOutIcon />
-              </Button>
-            </Tip>
-            <Tip label="Hide Sumi now (Shift+Esc)">
-              <Button variant="ghost" size="icon" aria-label="Hide Sumi now" onClick={panic}>
-                <EyeSlashIcon />
-              </Button>
-            </Tip>
+            {canFullscreen() && (
+              <Tip label="Fullscreen (F)">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Fullscreen"
+                  onClick={toggleFullscreen}
+                >
+                  <CornersOutIcon />
+                </Button>
+              </Tip>
+            )}
+            {panicButton}
           </div>
         </div>
       </div>
 
       <div
-        className={cn(bar(visible), "bottom-0 px-4 py-3")}
+        className={cn(
+          bar(visible),
+          "bottom-0 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pt-0",
+        )}
         onClick={(e) => e.stopPropagation()}
         onPointerUp={release}
       >
+        {drag !== null && (
+          <figure
+            className="absolute bottom-full mb-2 w-24 border-2 border-white bg-black text-center font-meta text-xs"
+            style={{
+              left: `clamp(0.5rem, calc(${dir === "rtl" ? 100 - along(drag) : along(drag)}% - 3rem), calc(100% - 6.5rem))`,
+            }}
+          >
+            <img
+              src={offline ? imgUrl(pages[drag - 1]!.path) : thumbUrl(pages[drag - 1]!.thumbnail)}
+              alt=""
+              className="aspect-[5/7] w-full object-contain"
+            />
+            <figcaption className="py-1 tabular-nums">{drag}</figcaption>
+          </figure>
+        )}
         <input
+          ref={slider}
           type="range"
           min={1}
           max={total}
-          value={page}
+          value={drag ?? page}
           aria-label="Page"
-          // RTL books read right to left, so the scrubber runs that way too.
-          dir={prefs.mode !== "vertical" ? prefs.dir : "ltr"}
-          onChange={(e) => onSeek(Number(e.target.value))}
-          className="block w-full accent-[#ff69b4]"
+          dir={dir}
+          onChange={(e) => setDrag(Number(e.target.value))}
+          className="block w-full accent-[#ff69b4] max-md:h-11"
         />
+        <div className="flex justify-around md:hidden">
+          {playButton}
+          {pagesButton}
+          {lightsButton}
+          {saveButton}
+          {panicButton}
+        </div>
       </div>
+
+      {lightsOff && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Turn the lights on"
+          onClick={onLights}
+          className="absolute right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 size-11 rounded-full bg-black/50 text-white/60 hover:bg-black/80 hover:text-white"
+        >
+          <LightbulbIcon />
+        </Button>
+      )}
+
+      {/* What stays while the bars are away: where you are, and whether pages turn themselves. */}
+      {!visible && (
+        <div
+          dir={dir}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 pb-[env(safe-area-inset-bottom)]"
+        >
+          <p
+            dir="ltr"
+            className="mx-auto mb-1 w-fit rounded-sm bg-black/60 px-1.5 font-meta text-[0.625rem] text-white tabular-nums"
+          >
+            {page} / {total}
+          </p>
+          {playing && !lightsOff && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Pause autoplay"
+              onClick={onPlay}
+              className="pointer-events-auto absolute right-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] size-11 bg-black/60 text-white"
+            >
+              <PauseIcon weight="fill" />
+            </Button>
+          )}
+          {running && !lightsOff && prefs.mode !== "vertical" && (
+            <div
+              key={`${page}-${prefs.autoSeconds}`}
+              className="h-0.5 origin-left animate-[countdown_linear_both] bg-white rtl:origin-right"
+              style={{ animationDuration: `${prefs.autoSeconds}s` }}
+            />
+          )}
+          <div className="h-0.5 bg-white/25">
+            <div className="h-full bg-[#ff69b4]" style={{ width: `${(page / total) * 100}%` }} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

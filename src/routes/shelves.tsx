@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ImageIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { z } from "zod";
 import { db, type Mark } from "@/lib/db";
-import { deleteShelf, renameShelf, toggleShelf } from "@/lib/lists";
+import { deleteShelf, renameShelf, setShelfCover, shelfCover, toggleShelf } from "@/lib/lists";
 import { EmptyState, GalleryList, gridClass } from "@/components/app/gallery-grid";
-import { StackTile, tileClass } from "@/components/app/stack-tile";
+import { CoverPicker, StackTile, tileClass } from "@/components/app/stack-tile";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,7 +61,11 @@ function Overview({ shelves }: { shelves: Shelf[] }) {
           {shelves.map((x) => (
             <li key={x.name}>
               <Link to="/shelves" search={{ s: x.name }} className={tileClass}>
-                <StackTile name={x.name} items={x.items.map((m) => m.item)} />
+                <StackTile
+                  name={x.name}
+                  items={x.items.map((m) => m.item)}
+                  cover={shelfCover(x.name, x.items)?.item}
+                />
               </Link>
             </li>
           ))}
@@ -79,6 +83,8 @@ function ShelfView({ shelf }: { shelf: Shelf }) {
   const navigate = Route.useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const cover = shelfCover(shelf.name, shelf.items);
   const [name, setName] = useState(shelf.name);
   const n = shelf.items.length;
   return (
@@ -94,13 +100,18 @@ function ShelfView({ shelf }: { shelf: Shelf }) {
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-6xl leading-none">{shelf.name}</h1>
+            <h1 className="font-display text-6xl leading-none wrap-anywhere">{shelf.name}</h1>
             <p className="mt-2 font-meta text-sm text-muted-foreground">
               {n} galler{n === 1 ? "y" : "ies"} · updated{" "}
               {new Date(shelf.updatedAt).toLocaleDateString()}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {n > 1 && (
+              <Button variant="outline" onClick={() => setPicking(true)}>
+                <ImageIcon /> Cover
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setRenaming(true)}>
               <PencilSimpleIcon /> Rename
             </Button>
@@ -119,6 +130,15 @@ function ShelfView({ shelf }: { shelf: Shelf }) {
           if (m) toggleShelf(m.item, shelf.name);
         }}
         removeLabel="Remove from shelf"
+      />
+
+      <CoverPicker
+        name={shelf.name}
+        items={shelf.items.map((m) => m.item)}
+        cover={cover?.id}
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={(id) => setShelfCover(id, shelf.name)}
       />
 
       <Dialog open={renaming} onOpenChange={setRenaming}>

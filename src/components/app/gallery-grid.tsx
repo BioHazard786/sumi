@@ -23,7 +23,7 @@ import { Mascot } from "./mascot";
 import { Sfx } from "./sfx";
 
 export const gridClass =
-  "grid grid-cols-2 gap-5 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]";
+  "grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]";
 
 export function CardSkeletons({ n = 10 }: { n?: number }) {
   return (

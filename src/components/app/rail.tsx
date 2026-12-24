@@ -17,6 +17,7 @@ import {
 import { db } from "@/lib/db";
 import { useFeed } from "@/lib/feed";
 import { usePrefs } from "@/lib/settings";
+import { cn } from "@/lib/utils";
 import { groupWorks } from "@/lib/works";
 import { Burst } from "./sfx";
 import {
@@ -37,7 +38,13 @@ import {
 export function AnnouncementStrip() {
   const { incognito } = usePrefs();
   return (
-    <div className="halftone relative bg-primary px-4 py-1.5 text-center font-meta text-xs text-primary-foreground">
+    // Shortcuts are no use on a phone.
+    <div
+      className={cn(
+        "halftone relative bg-primary px-4 py-1.5 text-center font-meta text-xs text-primary-foreground",
+        !incognito && "max-md:hidden",
+      )}
+    >
       <span className="relative bg-primary px-2">
         {incognito ? (
           <>

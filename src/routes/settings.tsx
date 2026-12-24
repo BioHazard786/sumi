@@ -111,7 +111,6 @@ function Settings() {
             ["vertical", "Vertical"],
             ["single", "Single page"],
             ["double", "Double page"],
-            ["guided", "Guided panels"],
           ]}
         />
       </Row>
@@ -119,16 +118,6 @@ function Settings() {
         <Choice
           k="dir"
           value={prefs.dir}
-          options={[
-            ["ltr", "Left to right"],
-            ["rtl", "Right to left"],
-          ]}
-        />
-      </Row>
-      <Row label="Guided direction" hint="The order panels are read in. Manga is right to left.">
-        <Choice
-          k="guidedDir"
-          value={prefs.guidedDir}
           options={[
             ["ltr", "Left to right"],
             ["rtl", "Right to left"],
@@ -224,7 +213,7 @@ function Settings() {
 
       <Row
         label="Sync devices"
-        hint="Your lists, progress, blacklist and languages. Encrypted before they leave this browser."
+        hint="Your lists, progress, blacklist and languages. Reader settings stay on each device."
       >
         <SyncDevices />
       </Row>

@@ -28,6 +28,7 @@ test("locked: pages get the login form, everything else a plain message", async 
   expect(await page.text()).toContain('type="password"');
   for (const [path, method] of [
     ["/sync", "POST"],
+    ["/sync/link", "POST"],
     ["/_serverFn/x", "POST"],
     ["/img/i/galleries/1/1.jpg", "GET"],
   ] as const) {

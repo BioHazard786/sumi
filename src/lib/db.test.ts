@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
 import Dexie from "dexie";
 import { db, exportAll, importAll, isFinished, mergeFavs, type Fav } from "./db";
-import { deleteShelf, renameShelf, saveProgress } from "./lists";
+import {
+  deleteShelf,
+  renameShelf,
+  saveProgress,
+  setRating,
+  setShelfCover,
+  shelfCover,
+  toggleShelf,
+} from "./lists";
 
 const item = {
   id: 1,
@@ -73,9 +81,9 @@ test("a finished gallery stays finished when it is opened again", async () => {
 
 test("a gallery keeps its reader layout, and incognito stores none", async () => {
   await db.progress.clear();
-  await saveProgress(item, 1, { mode: "guided" });
+  await saveProgress(item, 1, { mode: "single" });
   await saveProgress(item, 2);
-  expect(await db.progress.get(1)).toMatchObject({ page: 2, layout: { mode: "guided" } });
+  expect(await db.progress.get(1)).toMatchObject({ page: 2, layout: { mode: "single" } });
   await db.settings.put({ key: "incognito", value: true });
   await saveProgress({ ...item, id: 2 }, 1, { mode: "double" });
   await db.settings.delete("incognito");
@@ -126,4 +134,28 @@ test("a version 4 database keeps its data and can record changes", async () => {
   expect((await db.favorites.get(7))?.addedAt).toBe(1);
   await db.favorites.delete(7);
   expect(await db.outbox.count()).toBe(1);
+});
+
+test("a shelf's cover: the last pick, through ratings and renames, until it leaves the shelf", async () => {
+  await db.marks.clear();
+  const at = (id: number) => ({ ...item, id });
+  for (const id of [1, 2, 3])
+    await db.marks.put({ id, item: at(id), rating: 0, shelves: ["a"], updatedAt: id });
+  const cover = async (shelf: string) =>
+    shelfCover(shelf, await db.marks.where("shelves").equals(shelf).toArray())?.id;
+  expect(await cover("a")).toBe(1);
+  await setShelfCover(3, "a");
+  await Bun.sleep(2);
+  await setShelfCover(2, "a");
+  expect(await cover("a")).toBe(2);
+  expect((await db.marks.get(2))?.updatedAt).toBe(2);
+  await setRating(at(2), 5);
+  await renameShelf("a", "b");
+  expect(await cover("b")).toBe(2);
+  await toggleShelf(at(2), "b");
+  expect(await cover("b")).toBe(3);
+  await toggleShelf(at(2), "b"); // back on it, but no longer picked
+  expect(await cover("b")).toBe(3);
+  await deleteShelf("b");
+  expect((await db.marks.get(2))?.covers).toEqual({});
 });

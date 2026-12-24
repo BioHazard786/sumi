@@ -63,6 +63,7 @@ const config = defineConfig({
         { route: "/**", middleware: true, handler: "./src/server/gate.ts" },
         { route: "/img/**", handler: "./src/server/img.ts" },
         { route: "/sync", method: "POST", handler: "./src/server/sync.ts" },
+        { route: "/sync/link", method: "POST", handler: "./src/server/sync-link.ts" },
       ],
       experimental: { database: true },
       database: { default: syncDatabase },

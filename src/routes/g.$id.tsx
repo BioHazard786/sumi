@@ -116,8 +116,8 @@ function Detail({ g }: { g: Gallery }) {
           .
         </p>
       )}
-      <div className="group grid gap-6 md:grid-cols-[21rem_1fr]">
-        <div className="relative isolate w-full max-w-[17rem] self-start max-md:mb-6">
+      <div className="group grid gap-6 lg:grid-cols-[21rem_1fr]">
+        <div className="relative isolate w-full max-w-[17rem] self-start max-lg:mb-6">
           {/* Two of its own pages, behind the cover and sticking out to the side and below. */}
           <MangaPanel
             pictures={[
@@ -141,7 +141,9 @@ function Detail({ g }: { g: Gallery }) {
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <h1 className="font-display text-5xl leading-[0.95] md:text-6xl">{title}</h1>
+          <h1 className="font-display text-5xl leading-[0.95] wrap-anywhere md:text-6xl">
+            {title}
+          </h1>
           {(by || part) && (
             <p className="font-meta text-sm">{[part, by].filter(Boolean).join(" · ")}</p>
           )}

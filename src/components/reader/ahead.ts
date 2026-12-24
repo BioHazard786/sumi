@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { preload } from "@/lib/img";
 import type { Gallery } from "@/lib/nh-schema";
-import type { Scan } from "@/lib/scan";
+import type { Rect } from "@/lib/scan";
 import { scanAside } from "@/lib/scan-aside";
 
-/** Scans by page number: missing while on its way, null when the page couldn't be read. */
-export type Scans = Readonly<Record<number, Scan | null>>;
+/** Trimmed pages by number: missing while on its way, null when there is nothing to trim. */
+export type Scans = Readonly<Record<number, Rect | null>>;
 
-/** Loads the pages ahead of the reader, and with `scanning` finds the margins and panels around it. */
+/** Loads the pages ahead of the reader, and with `scanning` finds the margins around it. */
 export function useAhead(g: Gallery, page: number, scanning: boolean): Scans {
   const [scans, setScans] = useState<Scans>({});
   const asked = useRef({ images: new Set<number>(), scans: new Set<number>() });

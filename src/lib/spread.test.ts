@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { anchorAt, anchorY, rowInView, slideOf, spreads, stripRows, tapSide } from "./spread";
+import {
+  anchorAt,
+  anchorY,
+  rowInView,
+  slideOf,
+  spreads,
+  spreadSize,
+  stripRows,
+  tapSide,
+} from "./spread";
 import type { Page } from "./nh-schema";
 
 const pg = (number: number, w = 100, h = 150): Page => ({
@@ -66,4 +75,21 @@ test("tap zones follow the reading direction", () => {
   expect([0.1, 0.5, 0.9].map((x) => tapSide(x, "ltr", true))).toEqual([-1, 0, 1]);
   expect([0.1, 0.5, 0.9].map((x) => tapSide(x, "rtl", true))).toEqual([1, 0, -1]);
   expect(tapSide(0.9, "ltr", false)).toBe(0);
+});
+
+test("a slide's pages share one height that suits the fit", () => {
+  const phone = { width: 300, height: 600 };
+  const one = [{ width: 1000, height: 2000 }];
+  const two = [...one, { width: 500, height: 1000 }];
+  expect(spreadSize(one, phone, "height")).toEqual({ width: 300, height: 600 });
+  expect(spreadSize(one, { width: 900, height: 600 }, "height")).toEqual({
+    width: 300,
+    height: 600,
+  });
+  expect(spreadSize(one, { width: 900, height: 600 }, "width")).toEqual({
+    width: 900,
+    height: 1800,
+  });
+  expect(spreadSize(two, phone, "height")).toEqual({ width: 300, height: 300 });
+  expect(spreadSize(two, phone, "original")).toEqual({ width: 2000, height: 2000 });
 });

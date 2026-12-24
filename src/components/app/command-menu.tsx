@@ -121,7 +121,7 @@ export function CommandMenu() {
         ),
     },
   ];
-  const modes: Cmd[] = (["vertical", "single", "double", "guided"] as const).map((m) => ({
+  const modes: Cmd[] = (["vertical", "single", "double"] as const).map((m) => ({
     label: `Default reader mode: ${m}`,
     icon: BookOpenIcon,
     checked: prefs.mode === m,

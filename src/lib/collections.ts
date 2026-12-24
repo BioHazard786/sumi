@@ -126,6 +126,13 @@ export async function editEntries(id: string, f: (e: Entry[]) => Entry[]) {
   return !full;
 }
 
+/** Not an edit of the list, so the collection keeps its place among the others. */
+export const setCollectionCover = (id: string, cover: number) =>
+  db.collections.update(id, { cover });
+
+export const collectionCover = (c: Collection) =>
+  (c.entries.find((e) => e.item.id === c.cover) ?? c.entries[0])?.item;
+
 export async function deleteCollection(c: Collection) {
   await db.collections.delete(c.id);
   toast.add({

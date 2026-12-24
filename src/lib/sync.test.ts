@@ -1,10 +1,11 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, expect, test } from "bun:test";
 import { liveQuery } from "dexie";
-import { exchange, SyncBody } from "@/server/sync-core";
+import { exchange, LinkBody, linkUp, OFFER_MS, SyncBody } from "@/server/sync-core";
 import { db, exportAll, TABLES } from "./db";
-import { saveProgress } from "./lists";
-import { link, parseCode, syncNow, unlink } from "./sync";
+import { setCollectionCover } from "./collections";
+import { saveProgress, setShelfCover } from "./lists";
+import { isCode, join, link, offerCode, sharedCode, syncNow, takeCode, unlink } from "./sync";
 
 const CODE = "0123456789abcdef0123456789abcdef";
 const item = (id: number) => ({
@@ -21,8 +22,9 @@ const fav = (id: number, addedAt: number) => ({ id, item: item(id), addedAt });
 // The real SQL on an in-memory database, in place of the network.
 let sent = "";
 let server: Database;
+let locked = false;
 let beforeReply: (() => Promise<unknown>) | undefined;
-globalThis.fetch = (async (_url: string, init: RequestInit) => {
+globalThis.fetch = (async (url: string, init: RequestInit) => {
   sent += init.body;
   const hook = beforeReply;
   beforeReply = undefined;
@@ -37,12 +39,12 @@ globalThis.fetch = (async (_url: string, init: RequestInit) => {
       };
     },
   };
-  return Response.json(
-    await exchange(
-      sql as unknown as Parameters<typeof exchange>[0],
-      SyncBody.parse(JSON.parse(init.body as string)),
-    ),
-  );
+  const conn = sql as unknown as Parameters<typeof exchange>[0];
+  if (url === "/sync/link")
+    return Response.json(
+      await linkUp(conn, LinkBody.parse(JSON.parse(init.body as string)), locked),
+    );
+  return Response.json(await exchange(conn, SyncBody.parse(JSON.parse(init.body as string))));
 }) as unknown as typeof fetch;
 Object.defineProperty(navigator, "locks", {
   value: { request: (_: string, f: () => unknown) => f() },
@@ -74,6 +76,7 @@ const outbox = async () => (await db.outbox.toArray()).map((c) => c.id).sort();
 beforeEach(async () => {
   server = new Database(":memory:");
   sent = "";
+  locked = false;
   await wipe();
 });
 
@@ -141,7 +144,7 @@ test("downloads and reader layout stay on their device", async () => {
   const gallery = { id: 1 } as never;
   await link(CODE);
   await db.later.put({ id: 1, item: item(1), gallery, offline: 1, addedAt: 1 });
-  await saveProgress(item(1), 5, { mode: "guided" });
+  await saveProgress(item(1), 5, { mode: "single" });
   await syncNow();
   await elsewhere(async () => {
     expect(await db.later.get(1)).toMatchObject({ offline: 0 });
@@ -152,7 +155,7 @@ test("downloads and reader layout stay on their device", async () => {
     await db.later.update(1, { addedAt: 7 });
   });
   await syncNow();
-  expect(await db.progress.get(1)).toMatchObject({ page: 9, layout: { mode: "guided" } });
+  expect(await db.progress.get(1)).toMatchObject({ page: 9, layout: { mode: "single" } });
   expect(await db.later.get(1)).toMatchObject({ addedAt: 7, offline: 1, gallery });
 });
 
@@ -212,9 +215,79 @@ test("a failed sync keeps the changes; an unlinked device sends nothing", async 
   expect(sent).toBe("");
 });
 
-test("reads a code from a link or on its own", () => {
-  expect(parseCode(`https://x.dev/settings#sync=${CODE}`)).toBe(CODE);
-  expect(parseCode(` ${CODE.toUpperCase()} `)).toBe(CODE);
-  expect(parseCode("https://x.dev/settings")).toBeNull();
-  expect(parseCode(`${CODE}0`)).toBeNull();
+test("a short code links one device, once, and the server can't read it", async () => {
+  await db.favorites.put(fav(1, 1));
+  const short = await offerCode(); // starts syncing too
+  const code = (await db.sync.get("main"))!.code;
+  expect(isCode(short)).toBe(true);
+  expect(sent).not.toContain(code);
+  expect(sent).not.toContain(short);
+  expect(sent).not.toContain(short.replace("-", ""));
+  await wipe();
+  await expect(takeCode("ZZZZ-ZZZZ")).rejects.toThrow("wrong");
+  await takeCode(` ${short.toLowerCase().replace("-", " ").replaceAll("0", "o")} `);
+  expect((await db.sync.get("main"))?.code).toBe(code);
+  expect(await db.favorites.count()).toBe(1);
+  await expect(takeCode(short)).rejects.toThrow("used");
+});
+
+test("a short code runs out", async () => {
+  const short = await offerCode();
+  server.run("UPDATE sync_link SET at = at - ?", [OFFER_MS]);
+  await expect(takeCode(short)).rejects.toThrow("older");
+});
+
+test("only a server with a password shares a code, always the same one", async () => {
+  expect(await sharedCode()).toBeNull();
+  await join();
+  expect(await db.sync.get("main")).toBeUndefined();
+  locked = true;
+  const code = await sharedCode();
+  expect(code).toMatch(/^[0-9a-f]{32}$/);
+  expect(await sharedCode()).toBe(code);
+});
+
+test("behind a password devices join by themselves, until told to stop", async () => {
+  const tag = (id: number) => ({ id, type: "tag", name: `t${id}` });
+  const ids = async () =>
+    ((await db.settings.get("blacklist"))!.value as { id: number }[]).map((t) => t.id).sort();
+  locked = true;
+  await db.favorites.put(fav(1, 1));
+  await db.settings.bulkPut([
+    { key: "blacklist", value: [tag(1), tag(2)] },
+    { key: "mode", value: "double" },
+  ]);
+  await join();
+  await wipe(); // the next device
+  await db.favorites.put(fav(2, 1));
+  await db.settings.bulkPut([
+    { key: "blacklist", value: [tag(2), tag(3)] },
+    { key: "mode", value: "single" },
+  ]);
+  await link(CODE); // an old link of its own
+  await join();
+  expect((await db.sync.get("main"))?.code).toBe((await sharedCode())!);
+  expect(await db.favorites.count()).toBe(2);
+  expect(await ids()).toEqual([1, 2, 3]);
+  expect((await db.settings.get("mode"))?.value).toBe("single");
+  await unlink();
+  await join(); // the next launch
+  expect(await db.sync.get("main")).toBeUndefined();
+  await wipe(); // the merged blacklist went out
+  await join();
+  expect(await ids()).toEqual([1, 2, 3]);
+  expect(await db.settings.get("mode")).toBeUndefined();
+});
+
+test("picked covers reach the other devices", async () => {
+  await db.marks.put({ id: 1, item: item(1), rating: 0, shelves: ["a"], updatedAt: 1 });
+  await db.collections.put({ id: "c", name: "C", entries: [], updatedAt: 1 });
+  await link(CODE);
+  await setShelfCover(1, "a");
+  await setCollectionCover("c", 7);
+  await syncNow();
+  await elsewhere(async () => {
+    expect((await db.marks.get(1))?.covers?.a).toBeGreaterThan(0);
+    expect((await db.collections.get("c"))?.cover).toBe(7);
+  });
 });

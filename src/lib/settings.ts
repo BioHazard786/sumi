@@ -7,18 +7,16 @@ export const DEFAULTS = {
   titleLang: "english" as TitleLang,
   /** Leads a work that exists in several languages, and narrows For you. "" is no preference. */
   preferLang: "english" as "" | "english" | "japanese" | "chinese",
-  mode: "vertical" as "vertical" | "single" | "double" | "guided",
+  mode: "vertical" as "vertical" | "single" | "double",
   dir: "ltr" as "ltr" | "rtl",
-  /** Guided has its own direction: manga is right to left, whatever the other modes are set to. */
-  guidedDir: "rtl" as "ltr" | "rtl",
-  /** Guided: the whole page before its panels. */
-  guidedWhole: true,
   /** Cuts blank margins off pages. */
   trim: true,
   fit: "width" as "width" | "height" | "original",
   coverAlone: true,
   /** Reader backdrop. */
   bg: "black" as "black" | "gray" | "white",
+  /** Reader: black, and no controls until it is turned off again. */
+  lightsOff: false,
   /** Vertical: a gap between pages instead of one seamless strip. */
   gap: false,
   /** Paged: the outer thirds of the screen turn pages; off, any tap shows the toolbar. */
@@ -38,12 +36,14 @@ export const DEFAULTS = {
   sepia: false,
   /** Privacy: blur gallery covers and page thumbnails, either until hovered or always. */
   coverBlur: "off" as "off" | "hover" | "always",
+  /** Join the library of a server with a password. "Stop on this device" turns it off. */
+  autoSync: true,
   /** Incognito records no history or searches. */
   incognito: false,
   /** Where the panic key (Shift+Esc) sends the tab; empty means a search engine. */
   panicUrl: "",
   /** Home "Browse" filters: sort, language and category ("" means any). */
-  browseSort: "date" as Sort,
+  browseSort: "popular-today" as Sort,
   browseLang: "" as "" | "english" | "japanese" | "chinese",
   browseCat: "" as "" | "doujinshi" | "manga",
   /** /new: only uploads in this language; "" is all of them. */
@@ -54,14 +54,21 @@ export const DEFAULTS = {
 export type Prefs = typeof DEFAULTS;
 
 /** What the reader remembers for each gallery; the prefs are where a new one starts. */
-export type Layout = Pick<Prefs, "mode" | "dir" | "guidedDir" | "fit" | "coverAlone">;
+export type Layout = Pick<Prefs, "mode" | "dir" | "fit" | "coverAlone">;
+
+/** Stored prefs this version knows. "guided" was a reading mode once; old data and backups still say it. */
+export const known = (entries: [string, unknown][]) =>
+  Object.fromEntries(
+    entries
+      .filter(([k]) => k in DEFAULTS)
+      .map(([k, v]) => [k, k === "mode" && v === "guided" ? "single" : v]),
+  ) as Partial<Prefs>;
 
 /** Live prefs from Dexie. `ready` is false until the first read lands (defaults are returned meanwhile). */
 export function usePrefsState(): { prefs: Prefs; ready: boolean } {
   const rows = useLiveQuery(() => db.settings.toArray(), []);
-  const out: Record<string, unknown> = { ...DEFAULTS };
-  for (const r of rows ?? []) if (r.key in DEFAULTS) out[r.key] = r.value;
-  return { prefs: out as Prefs, ready: rows !== undefined };
+  const prefs = { ...DEFAULTS, ...known((rows ?? []).map((r) => [r.key, r.value])) };
+  return { prefs, ready: rows !== undefined };
 }
 
 export const usePrefs = () => usePrefsState().prefs;

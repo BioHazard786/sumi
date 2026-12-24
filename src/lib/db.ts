@@ -44,6 +44,8 @@ export type Mark = {
   item: ListItem;
   rating: number;
   shelves: string[];
+  /** Shelves this gallery was picked to be the cover of, and when: the newest pick wins. */
+  covers?: Record<string, number>;
   updatedAt: number;
 };
 
@@ -54,7 +56,14 @@ export type Dismissed = { id: number; item: ListItem; addedAt: number };
 export type Role = "main" | "prequel" | "sequel" | "side" | "alternate";
 export type Entry = { item: ListItem; role: Role };
 /** Galleries linked by hand; the entries are in reading order. */
-export type Collection = { id: string; name: string; entries: Entry[]; updatedAt: number };
+export type Collection = {
+  id: string;
+  name: string;
+  entries: Entry[];
+  /** The gallery picked as its cover; the first one if that isn't in it (any more). */
+  cover?: number;
+  updatedAt: number;
+};
 
 /** A changed row that other devices haven't got yet; `id` is JSON [table, key]. */
 export type Change = { id: string; at: number };

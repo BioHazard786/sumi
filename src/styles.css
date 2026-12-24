@@ -196,6 +196,13 @@ body {
   }
 }
 
+/* Reader: time left on a page while autoplay runs. */
+@keyframes countdown {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* Mascot: components/app/mascot.tsx. */
 @keyframes blink {
   0%,

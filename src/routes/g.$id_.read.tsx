@@ -5,7 +5,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useAhead } from "@/components/reader/ahead";
-import { Guided } from "@/components/reader/guided";
 import { Paged } from "@/components/reader/paged";
 import { PagesPanel, SettingsPanel, type Panel } from "@/components/reader/panels";
 import { toggleFullscreen, Toolbar, type SetLayout } from "@/components/reader/toolbar";
@@ -21,7 +20,7 @@ import { db, isFinished } from "@/lib/db";
 import { toggleBookmark, toggleFav, saveProgress } from "@/lib/lists";
 import { galleryTitle, toListItem, type Gallery } from "@/lib/nh-schema";
 import { galleryQuery } from "@/lib/queries";
-import { setPref, usePrefsState, type Layout } from "@/lib/settings";
+import { known, setPref, usePrefsState, type Layout } from "@/lib/settings";
 import { useRelatives } from "@/components/app/versions";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +45,10 @@ function ReaderPage() {
   const { prefs, ready } = usePrefsState();
   // Carries its id: after "read next" the last gallery's row is still here for a moment.
   const saved = useLiveQuery(
-    () => db.progress.get(id).then((row) => ({ id, layout: row?.layout })),
+    () =>
+      db.progress
+        .get(id)
+        .then((row) => ({ id, layout: row?.layout && known(Object.entries(row.layout)) })),
     [id],
   );
   if (q.isError)
@@ -82,7 +84,7 @@ function ReaderPage() {
   );
 }
 
-const MODES = ["vertical", "single", "double", "guided"] as const;
+const MODES = ["vertical", "single", "double"] as const;
 const FITS = ["height", "width", "original"] as const;
 const after = <T,>(list: readonly T[], cur: T) => list[(list.indexOf(cur) + 1) % list.length];
 const BG = { black: "bg-black", gray: "bg-neutral-700", white: "bg-white" } as const;
@@ -100,14 +102,10 @@ function Reader({
   layout?: Partial<Layout>;
 }) {
   const [own, setOwn] = useState(layout);
-  const merged = { ...defaults, ...own };
-  const guided = merged.mode === "guided";
-  // Everything below reads and sets one `dir`; guided keeps its own behind it.
-  const prefs = guided ? { ...merged, dir: merged.guidedDir } : merged;
-  const setLayout: SetLayout = (key, value) =>
-    setOwn((o) => ({ ...o, [guided && key === "dir" ? "guidedDir" : key]: value }));
+  const prefs = { ...defaults, ...own };
+  const setLayout: SetLayout = (key, value) => setOwn((o) => ({ ...o, [key]: value }));
   const differs = (Object.keys(own ?? {}) as (keyof Layout)[]).filter(
-    (k) => merged[k] !== defaults[k],
+    (k) => prefs[k] !== defaults[k],
   );
   const navigate = useNavigate({ from: Route.fullPath });
   const [page, setPage] = useState(startPage);
@@ -115,7 +113,7 @@ function Reader({
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const ctl = useRef<Ctl | null>(null);
-  const scans = useAhead(g, page, prefs.trim || guided);
+  const scans = useAhead(g, page, prefs.trim);
   useWakeLock(page, playing);
   const item = toListItem(g);
   const title = galleryTitle(g, prefs.titleLang);
@@ -156,7 +154,7 @@ function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, own]);
 
-  // The toolbar hides itself while reading and returns on any pointer movement.
+  // A mouse brings the toolbar back by moving, for a moment. A finger has to tap, and then it stays.
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const wake = useCallback(() => {
     setChrome(true);
@@ -168,14 +166,32 @@ function Reader({
     return () => clearTimeout(idle.current);
   }, [wake]);
 
+  const hide = () => {
+    clearTimeout(idle.current);
+    setChrome(false);
+  };
+  const touch = useRef({ x: 0, y: 0 });
+  const { lightsOff } = prefs;
+  const toggleLights = () => {
+    setPref("lightsOff", !lightsOff);
+    if (lightsOff) wake(); // the controls are what it was turned off for
+  };
+
+  const play = () => {
+    setPlaying((p) => !p);
+    if (!playing) hide();
+  };
   // Autoplay: a page every few seconds when paged, a steady scroll when vertical.
   const paged = prefs.mode !== "vertical";
+  const running = playing && !panel;
   useEffect(() => {
-    if (!playing) return;
-    if (paged) {
-      const t = setInterval(() => ctl.current?.next(), prefs.autoSeconds * 1000);
-      return () => clearInterval(t);
-    }
+    if (!running || !paged) return;
+    // By `page`, so one turned by hand gets its full time too.
+    const t = setTimeout(() => ctl.current?.next(), prefs.autoSeconds * 1000);
+    return () => clearTimeout(t);
+  }, [running, paged, page, prefs.autoSeconds]);
+  useEffect(() => {
+    if (!running || paged) return;
     // Whole pixels only: at low speeds a frame's share rounds to 0 and the strip would stall.
     let last = performance.now();
     let carry = 0;
@@ -188,11 +204,7 @@ function Reader({
       raf = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(raf);
-  }, [playing, paged, prefs.autoSeconds, prefs.autoSpeed]);
-  useEffect(() => {
-    // Guided still has the last page's panels to show, and stops itself after them.
-    if (paged && !guided && page >= g.num_pages) setPlaying(false);
-  }, [paged, guided, page, g.num_pages]);
+  }, [running, paged, prefs.autoSpeed]);
 
   // While a panel is open its own controls own the keyboard.
   const opts = { enabled: !panel };
@@ -214,7 +226,8 @@ function Reader({
   useHotkey("=", () => ctl.current?.zoom?.(1.25), opts);
   useHotkey("-", () => ctl.current?.zoom?.(0.8), opts);
   useHotkey("0", () => ctl.current?.zoom?.(0), opts);
-  useHotkey("P", () => setPlaying((p) => !p), opts);
+  useHotkey("P", play, opts);
+  useHotkey("L", toggleLights, opts);
   useHotkey("O", () => setPanel("pages"), opts);
   useHotkey("S", () => setPanel("settings"), opts);
   useHotkey("B", () => toggleFav(item, title), opts);
@@ -228,7 +241,8 @@ function Reader({
     () => first && navigate({ params: { id: first.item.id }, search: { p: first.page } }),
     { enabled: !panel && page >= g.num_pages },
   );
-  useHotkey("Escape", () => navigate({ to: "/g/$id", params: { id: g.id } }), opts);
+  const exit = () => navigate({ to: "/g/$id", params: { id: g.id } });
+  useHotkey("Escape", exit, opts);
 
   const props = {
     g,
@@ -236,16 +250,32 @@ function Reader({
     page: startPage,
     onPage: setPage,
     ctl,
-    onTap: () => setChrome((c) => !c),
+    onTap: () => {
+      clearTimeout(idle.current);
+      setChrome((c) => !c);
+    },
     onEnd: () => setPlaying(false),
+    onExit: exit,
     scans,
     end: <UpNext item={item} title={title} {...next} />,
   };
   return (
-    <div className={cn("relative h-full", BG[prefs.bg])} onPointerMove={wake}>
+    <div
+      className={cn("relative h-full", BG[lightsOff ? "black" : prefs.bg])}
+      onPointerMove={(e) => e.pointerType === "mouse" && wake()}
+      // Whatever is being pressed shouldn't vanish from under the finger.
+      onPointerDown={() => clearTimeout(idle.current)}
+    >
       {/* Dim and sepia filter the pages only, never the toolbar. */}
       <div
         className="h-full"
+        onPointerDown={(e) => (touch.current = { x: e.clientX, y: e.clientY })}
+        onPointerMove={(e) => {
+          const { x, y } = touch.current;
+          if (e.pointerType !== "mouse" && Math.hypot(e.clientX - x, e.clientY - y) > 10) hide();
+        }}
+        // The browser took the touch over to scroll.
+        onPointerCancel={hide}
         style={
           prefs.dim || prefs.sepia
             ? { filter: `brightness(${1 - prefs.dim}) sepia(${prefs.sepia ? 0.6 : 0})` }
@@ -255,8 +285,6 @@ function Reader({
         {/* Remounting on layout settings keeps each mode simple; `page` carries the position across. */}
         {prefs.mode === "vertical" ? (
           <Vertical key={`v-${prefs.fit}`} {...props} page={page} />
-        ) : guided ? (
-          <Guided {...props} page={page} />
         ) : (
           <Paged
             key={`${prefs.mode}-${prefs.dir}-${prefs.coverAlone}-${prefs.fit}`}
@@ -265,22 +293,25 @@ function Reader({
           />
         )}
       </div>
-      {stamp && (
+      {stamp && !lightsOff && (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
           <Stamp slam className="text-7xl" />
         </div>
       )}
       <Toolbar
-        visible={chrome}
+        visible={chrome && !lightsOff}
+        lightsOff={lightsOff}
+        onLights={toggleLights}
         id={g.id}
         title={title}
         item={item}
         prefs={prefs}
         page={page}
-        total={g.num_pages}
+        pages={g.pages}
         playing={playing}
+        running={running}
         onSeek={(n) => ctl.current?.goTo(n)}
-        onPlay={() => setPlaying((p) => !p)}
+        onPlay={play}
         onPanel={setPanel}
         bookmarked={bookmarked}
         onBookmark={bookmark}
@@ -295,7 +326,7 @@ function Reader({
         onClose={() => setPanel(null)}
         onLayout={setLayout}
         onUseForAll={
-          differs.length ? () => Promise.all(differs.map((k) => setPref(k, merged[k]))) : undefined
+          differs.length ? () => Promise.all(differs.map((k) => setPref(k, prefs[k]))) : undefined
         }
       />
       <PagesPanel
